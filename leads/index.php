@@ -441,7 +441,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $winDebugStep = 'init';
             try {
-                // Pastikan seluruh kolom proyek & metadata information_schema siap SEBELUM membuka transaksi
+                // Pastikan mode error exception & kompatibilitas pooler Neon.tech aktif sebelum transaksi
+                $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                $pdo->setAttribute(PDO::ATTR_EMULATE_PREPARES, true);
+
+                // Baca metadata aktual tabel `leads` & `proyek` dari information_schema SEBELUM membuka transaksi
+                $winDebugStep  = 'pre_baca_schema_leads';
+                $leadsColsMeta = getLeadsColumnsMeta($pdo);
+
                 $proyekColsMeta = null;
                 if ($tahapanBaru === 'Win') {
                     $winDebugStep = 'pre_cek_kolom_proyek';
@@ -455,38 +462,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $winDebugStep = 'begin_transaction';
                 $pdo->beginTransaction();
 
+                // Susun query UPDATE leads secara dinamis hanya untuk kolom yang benar-benar ada di database produksi
                 $winDebugStep = 'update_lead';
+                $leadSetParts = ['tahapan_pipeline = :tahapan'];
+                $leadParams   = [
+                    ':tahapan' => $tahapanBaru,
+                    ':id'      => $idLead,
+                ];
+
                 if ($isClosed) {
-                    $upd = $pdo->prepare("
-                        UPDATE leads
-                        SET tahapan_pipeline = :tahapan,
-                            indikator_hasil  = :indikator,
-                            alasan_hasil     = :alasan_hasil,
-                            alasan_loss      = :alasan_loss
-                        WHERE id_lead = :id
-                        RETURNING nama_klien, nama_proyek_prospek, lokasi_proyek
-                    ");
-                    $upd->execute([
-                        ':tahapan'      => $tahapanBaru,
-                        ':indikator'    => $indikatorFinal,
-                        ':alasan_hasil' => $alasanHasil,
-                        ':alasan_loss'  => $tahapanBaru === 'Loss' ? $alasanHasil : null,
-                        ':id'           => $idLead,
-                    ]);
-                } else {
-                    $upd = $pdo->prepare("
-                        UPDATE leads
-                        SET tahapan_pipeline = :tahapan
-                        WHERE id_lead = :id
-                        RETURNING nama_klien, nama_proyek_prospek, lokasi_proyek
-                    ");
-                    $upd->execute([
-                        ':tahapan' => $tahapanBaru,
-                        ':id'      => $idLead,
-                    ]);
+                    if (isset($leadsColsMeta['indikator_hasil'])) {
+                        $indMaxLen = ($leadsColsMeta['indikator_hasil']['max_len'] ?? null) ?: 120;
+                        $leadSetParts[]           = 'indikator_hasil = :indikator';
+                        $leadParams[':indikator'] = function_exists('mb_substr')
+                            ? mb_substr($indikatorFinal, 0, $indMaxLen, 'UTF-8')
+                            : substr($indikatorFinal, 0, $indMaxLen);
+                    }
+                    if (isset($leadsColsMeta['alasan_hasil'])) {
+                        $leadSetParts[]              = 'alasan_hasil = :alasan_hasil';
+                        $leadParams[':alasan_hasil'] = $alasanHasil;
+                    }
+                    if (isset($leadsColsMeta['alasan_loss'])) {
+                        $leadSetParts[]             = 'alasan_loss = :alasan_loss';
+                        $leadParams[':alasan_loss'] = ($tahapanBaru === 'Loss') ? $alasanHasil : null;
+                    }
+                }
+
+                $retCols = ['nama_klien'];
+                if (isset($leadsColsMeta['nama_proyek_prospek'])) {
+                    $retCols[] = 'nama_proyek_prospek';
+                }
+                if (isset($leadsColsMeta['lokasi_proyek'])) {
+                    $retCols[] = 'lokasi_proyek';
+                }
+
+                $upd = $pdo->prepare(
+                    'UPDATE leads SET ' . implode(', ', $leadSetParts) .
+                    ' WHERE id_lead = :id RETURNING ' . implode(', ', $retCols)
+                );
+                if ($upd->execute($leadParams) === false) {
+                    throw new RuntimeException('Query update_lead gagal: ' . implode(' | ', $upd->errorInfo()));
                 }
                 $leadRow = $upd->fetch();
-                $upd->closeCursor();
 
                 $newProyekId = null;
                 if ($leadRow && $tahapanBaru === 'Win') {

@@ -702,19 +702,23 @@ function _runProyekLeadColumnMigration(PDO $pdo): void
 }
 
 /**
- * Ambil metadata kolom aktual tabel `proyek` dari `information_schema.columns`
- * (nama kolom, tipe data, panjang maksimum VARCHAR, nullability) agar query Win
+ * Ambil metadata kolom aktual suatu tabel dari `information_schema.columns`
+ * (nama kolom, tipe data, panjang maksimum VARCHAR, nullability) agar query
  * selalu 100% cocok dengan skema database produksi (Neon.tech maupun lokal).
  */
-function getProyekColumnsMeta(PDO $pdo): array
+function getTableColumnsMeta(PDO $pdo, string $tableName): array
 {
-    $rows = $pdo->query("
+    $stmt = $pdo->prepare("
         SELECT column_name, data_type, character_maximum_length, is_nullable
         FROM information_schema.columns
         WHERE table_schema = current_schema()
-          AND table_name = 'proyek'
+          AND table_name = :tbl
         ORDER BY ordinal_position ASC
-    ")->fetchAll();
+    ");
+    if ($stmt->execute([':tbl' => $tableName]) === false) {
+        throw new RuntimeException('Gagal membaca metadata tabel ' . $tableName . ': ' . implode(' | ', $stmt->errorInfo()));
+    }
+    $rows = $stmt->fetchAll();
 
     $meta = [];
     foreach ($rows as $r) {
@@ -726,6 +730,16 @@ function getProyekColumnsMeta(PDO $pdo): array
         ];
     }
     return $meta;
+}
+
+function getProyekColumnsMeta(PDO $pdo): array
+{
+    return getTableColumnsMeta($pdo, 'proyek');
+}
+
+function getLeadsColumnsMeta(PDO $pdo): array
+{
+    return getTableColumnsMeta($pdo, 'leads');
 }
 
 /**
@@ -749,11 +763,15 @@ function ensureProyekLeadColumnVerified(PDO $pdo): void
  */
 function generateNextProyekContract(PDO $pdo, int $maxLen = 50): string
 {
-    $maxSeq = (int)$pdo->query("
+    $qMax = $pdo->query("
         SELECT COALESCE(MAX(CAST(SUBSTRING(no_kontrak FROM '([0-9]{3})$') AS INTEGER)), 0)
         FROM proyek
         WHERE no_kontrak ~ '[0-9]{3}$'
-    ")->fetchColumn();
+    ");
+    if ($qMax === false) {
+        throw new RuntimeException('Query max no_kontrak gagal: ' . implode(' | ', $pdo->errorInfo()));
+    }
+    $maxSeq = (int)$qMax->fetchColumn();
 
     $nextSeq = $maxSeq + 1;
     $tahun   = date('Y');
@@ -762,9 +780,10 @@ function generateNextProyekContract(PDO $pdo, int $maxLen = 50): string
 
     $stmtDup = $pdo->prepare("SELECT 1 FROM proyek WHERE no_kontrak = :nk LIMIT 1");
     while (true) {
-        $stmtDup->execute([':nk' => $kontrak]);
+        if ($stmtDup->execute([':nk' => $kontrak]) === false) {
+            throw new RuntimeException('Cek duplikat no_kontrak gagal: ' . implode(' | ', $stmtDup->errorInfo()));
+        }
         $exists = (bool)$stmtDup->fetchColumn();
-        $stmtDup->closeCursor();
         if (!$exists) {
             break;
         }
@@ -785,22 +804,27 @@ function generateNextProyekId(PDO $pdo, int $maxLen = 15, bool $hasNoKontrak = t
         ? "id_proyek ~ '^PRJ-[0-9]{4}-[0-9]+$' AND no_kontrak NOT LIKE 'SPK/TAK/WIN-%'"
         : "id_proyek ~ '^PRJ-[0-9]{4}-[0-9]+$'";
 
-    $maxNum = (int)$pdo->query("
+    $qMax = $pdo->query("
         SELECT GREATEST(
             COALESCE(MAX(CAST(SUBSTRING(id_proyek FROM '([0-9]+)$') AS BIGINT)) FILTER (WHERE id_proyek ~ '^PRY-[0-9]+$'), 0),
             COALESCE(MAX(CAST(SUBSTRING(id_proyek FROM '([0-9]+)$') AS BIGINT)) FILTER (WHERE $prjFilter), 0)
         )
         FROM proyek
-    ")->fetchColumn();
+    ");
+    if ($qMax === false) {
+        throw new RuntimeException('Query max id_proyek gagal: ' . implode(' | ', $pdo->errorInfo()));
+    }
+    $maxNum = (int)$qMax->fetchColumn();
 
     $nextSeq  = $maxNum + 1;
     $idProyek = substr(sprintf('PRY-%03d', $nextSeq), 0, $maxLen);
 
     $stmtDup = $pdo->prepare("SELECT 1 FROM proyek WHERE id_proyek = :id LIMIT 1");
     while (true) {
-        $stmtDup->execute([':id' => $idProyek]);
+        if ($stmtDup->execute([':id' => $idProyek]) === false) {
+            throw new RuntimeException('Cek duplikat id_proyek gagal: ' . implode(' | ', $stmtDup->errorInfo()));
+        }
         $exists = (bool)$stmtDup->fetchColumn();
-        $stmtDup->closeCursor();
         if (!$exists) {
             break;
         }
@@ -986,9 +1010,10 @@ function syncLeadWinToProyek(
             ' FROM proyek WHERE ' . implode(' OR ', $whereParts) .
             ' LIMIT 1'
         );
-        $stmtCheck->execute($paramsDup);
+        if ($stmtCheck->execute($paramsDup) === false) {
+            throw new RuntimeException('Query cek_proyek_existing gagal: ' . implode(' | ', $stmtCheck->errorInfo()));
+        }
         $existing = $stmtCheck->fetch();
-        $stmtCheck->closeCursor();
     }
 
     if ($existing) {
@@ -1007,7 +1032,9 @@ function syncLeadWinToProyek(
         if (count($setClauses) > 0) {
             $debugStep = 'update_proyek_existing';
             $upd = $pdo->prepare('UPDATE proyek SET ' . implode(', ', $setClauses) . ' WHERE id_proyek = :id');
-            $upd->execute($updParams);
+            if ($upd->execute($updParams) === false) {
+                throw new RuntimeException('Query update_proyek_existing gagal: ' . implode(' | ', $upd->errorInfo()));
+            }
         }
         return null;
     }
@@ -1074,7 +1101,9 @@ function syncLeadWinToProyek(
     $stmtIns = $pdo->prepare(
         'INSERT INTO proyek (' . implode(', ', $insCols) . ') VALUES (' . implode(', ', $insExprs) . ')'
     );
-    $stmtIns->execute($insParams);
+    if ($stmtIns->execute($insParams) === false) {
+        throw new RuntimeException('Query insert_proyek gagal: ' . implode(' | ', $stmtIns->errorInfo()));
+    }
 
     return $idProyek;
 }
