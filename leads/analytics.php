@@ -339,9 +339,13 @@ $topChannelBadgeText = $topChannelName !== null
         .crm-charts-grid-2x2 {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 10px !important;
+            gap: 14px !important;
+            margin-top: 0 !important;
+            margin-bottom: 14px !important;
             margin-left: 0 !important;
             margin-right: 0 !important;
+            --bs-gutter-y: 0;
+            --bs-gutter-x: 0;
         }
         .crm-kpi-grid > [class*="col-"],
         .crm-charts-grid-2x2 > [class*="col-"] {
@@ -770,19 +774,24 @@ $topChannelBadgeText = $topChannelName !== null
     Chart.defaults.font.size = isCompactViewport ? 10 : 13;
     Chart.defaults.color = '#475569';
 
-    // Custom positioner untuk grafik Donat agar tooltip selalu muncul di luar lingkaran donat (tidak menutupi angka pusat)
+    // Custom positioner untuk grafik Donat agar tooltip selalu di luar tepi lingkaran (outerRadius + 12) dan tumbuh keluar menjauhi angka tengah
     if (Chart.Tooltip && Chart.Tooltip.positioners) {
-        Chart.Tooltip.positioners.outerArc = function (items) {
+        Chart.Tooltip.positioners.outsideDonut = function (items) {
             if (!items || !items.length) return false;
             const el = items[0].element;
             if (!el || typeof el.startAngle !== 'number' || typeof el.outerRadius !== 'number') {
                 return Chart.Tooltip.positioners.average.call(this, items);
             }
             const midAngle = (el.startAngle + el.endAngle) / 2;
-            const r = el.outerRadius + 6;
+            const cos = Math.cos(midAngle);
+            const sin = Math.sin(midAngle);
+            const r = el.outerRadius + 12;
+            const isRightSide = cos >= 0;
             return {
-                x: el.x + Math.cos(midAngle) * r,
-                y: el.y + Math.sin(midAngle) * r
+                x: el.x + (Math.abs(cos) < 0.15 ? (isRightSide ? r : -r) : cos * r),
+                y: el.y + sin * r,
+                xAlign: isRightSide ? 'left' : 'right',
+                yAlign: 'center'
             };
         };
     }
@@ -1004,8 +1013,8 @@ $topChannelBadgeText = $topChannelName !== null
                     },
                     tooltip: {
                         ...commonTooltip,
-                        position: 'outerArc',
-                        caretPadding: 14,
+                        position: 'outsideDonut',
+                        caretPadding: 12,
                         confine: true,
                         callbacks: {
                             title: function (items) {

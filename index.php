@@ -206,90 +206,39 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
         text-transform: uppercase;
         letter-spacing: 0.04em;
     }
-    /* Compact Executive Greeting & Brand Card */
+    /* Compact Executive Greeting Card (Full-Width, Tanpa Ellipsis) */
     .exec-welcome-banner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
+        display: block;
+        width: 100%;
         padding: 12px 16px;
         border-radius: 14px;
-        margin-bottom: 1rem;
+        margin-bottom: 14px;
         background: linear-gradient(125deg, rgba(240, 246, 253, 0.96) 0%, rgba(254, 246, 238, 0.94) 100%);
         border: 1px solid rgba(13, 85, 155, 0.16);
         box-shadow: 0 4px 14px rgba(6, 42, 78, 0.06);
         box-sizing: border-box;
     }
     .exec-welcome-left {
+        width: 100%;
         min-width: 0;
-        flex: 1 1 auto;
     }
     .exec-welcome-title {
-        font-size: 1.05rem;
+        font-size: 1.08rem;
         font-weight: 800;
         color: var(--ta-navy);
-        line-height: 1.25;
+        line-height: 1.3;
         letter-spacing: -0.015em;
         margin: 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: break-word;
     }
     .exec-welcome-sub {
-        font-size: 12.5px;
+        font-size: 13px;
         font-weight: 500;
         color: var(--text-muted);
-        margin-top: 2px;
-        line-height: 1.3;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-    .exec-brand-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        padding: 6px 11px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.9);
-        border: 1px solid rgba(13, 85, 155, 0.16);
-        box-shadow: 0 2px 8px rgba(6, 42, 78, 0.05);
-        flex-shrink: 0;
-        white-space: nowrap;
-    }
-    .exec-brand-pill img {
-        width: 19px;
-        height: 19px;
-        border-radius: 50%;
-        object-fit: contain;
-        flex-shrink: 0;
-    }
-    .exec-brand-name {
-        font-size: 12px;
-        font-weight: 800;
-        color: var(--ta-navy);
-        letter-spacing: -0.01em;
-    }
-    .exec-live-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 2px 7px;
-        border-radius: 999px;
-        background: #ECFDF5;
-        border: 1px solid rgba(16, 185, 129, 0.25);
-        color: #059669;
-        font-size: 10.5px;
-        font-weight: 700;
-        line-height: 1.2;
-    }
-    .exec-live-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 50%;
-        background: #10B981;
-        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
-        display: inline-block;
+        margin-top: 3px;
+        line-height: 1.35;
+        width: 100%;
+        overflow-wrap: break-word;
     }
 
     .restock-row {
@@ -363,12 +312,20 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
 
     /* Grid Grafik 2x2 Adaptif untuk Mobile, Foldable & Tablet (<= 900px) */
     @media (max-width: 900px) {
+        .exec-kpi-wrap {
+            margin-top: 0 !important;
+            margin-bottom: 14px !important;
+        }
         .charts-grid-2x2 {
             display: grid !important;
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-            gap: 10px !important;
+            gap: 14px !important;
+            margin-top: 0 !important;
+            margin-bottom: 14px !important;
             margin-left: 0 !important;
             margin-right: 0 !important;
+            --bs-gutter-y: 0;
+            --bs-gutter-x: 0;
         }
         .charts-grid-2x2 > [class*="col-"] {
             width: 100% !important;
@@ -449,22 +406,14 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
             margin-top: 0.4rem !important;
         }
         .exec-welcome-banner {
-            padding: 11px 13px;
-            margin-bottom: 10px;
-            gap: 8px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
         }
         .exec-welcome-title {
-            font-size: 0.95rem;
+            font-size: 1rem;
         }
         .exec-welcome-sub {
-            font-size: 11.5px;
-        }
-        .exec-brand-pill {
-            padding: 5px 8px;
-            gap: 5px;
-        }
-        .exec-brand-name {
-            font-size: 11px;
+            font-size: 12px;
         }
         .restock-row {
             flex-direction: column;
@@ -497,11 +446,6 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
             font-size: 13px;
         }
     }
-    @media (max-width: 340px) {
-        .exec-welcome-banner {
-            flex-wrap: wrap;
-        }
-    }
     @media (max-width: 320px) {
         .charts-grid-2x2 {
             gap: 8px !important;
@@ -523,25 +467,18 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
 </style>
 
 <main class="p-4">
-    <!-- Compact Executive Greeting & Brand Banner -->
-    <section class="exec-welcome-banner" aria-label="Sapaan Pengguna dan Identitas Perusahaan">
+    <!-- Compact Executive Greeting Card -->
+    <section class="exec-welcome-banner" aria-label="Sapaan Pengguna">
         <div class="exec-welcome-left">
             <h1 class="exec-welcome-title">Halo, <?= htmlspecialchars($greetUserName) ?> 👋</h1>
             <div class="exec-welcome-sub">
                 <?= htmlspecialchars($greetUserRole) ?> &bull; <?= htmlspecialchars($tanggalIndoHariIni) ?>
             </div>
         </div>
-        <div class="exec-brand-pill" title="PT Tri Arta Konstruksi — Status Sistem Aktif">
-            <img src="/favicon.png" alt="PT Tri Arta">
-            <span class="exec-brand-name">PT Tri Arta</span>
-            <span class="exec-live-chip">
-                <span class="exec-live-dot" aria-hidden="true"></span>Live
-            </span>
-        </div>
     </section>
 
     <!-- Ringkasan KPI Cepat (5 Kolom) -->
-    <div class="stat-box-card mb-3 mb-lg-4" style="border-radius: 16px; box-shadow: 0 4px 20px rgba(6, 42, 78, 0.04);">
+    <div class="stat-box-card exec-kpi-wrap mb-4" style="border-radius: 16px; box-shadow: 0 4px 20px rgba(6, 42, 78, 0.04);">
         <div class="row g-3">
             <div class="col-6 col-md stat-col-item">
                 <div class="stat-lbl">Total Material</div>
@@ -775,19 +712,24 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
     Chart.defaults.color = '#6B7280';
 
-    // Custom positioner untuk grafik Donat agar tooltip selalu di luar busur lingkaran (tidak menutupi angka tengah)
+    // Custom positioner untuk grafik Donat agar tooltip selalu di luar tepi lingkaran (outerRadius + 12) dan tumbuh keluar menjauhi teks tengah
     if (Chart.Tooltip && Chart.Tooltip.positioners) {
-        Chart.Tooltip.positioners.outerArc = function (items) {
+        Chart.Tooltip.positioners.outsideDonut = function (items) {
             if (!items || !items.length) return false;
             const el = items[0].element;
             if (!el || typeof el.startAngle !== 'number' || typeof el.outerRadius !== 'number') {
                 return Chart.Tooltip.positioners.average.call(this, items);
             }
             const midAngle = (el.startAngle + el.endAngle) / 2;
-            const r = el.outerRadius + 6;
+            const cos = Math.cos(midAngle);
+            const sin = Math.sin(midAngle);
+            const r = el.outerRadius + 12;
+            const isRightSide = cos >= 0;
             return {
-                x: el.x + Math.cos(midAngle) * r,
-                y: el.y + Math.sin(midAngle) * r
+                x: el.x + (Math.abs(cos) < 0.15 ? (isRightSide ? r : -r) : cos * r),
+                y: el.y + sin * r,
+                xAlign: isRightSide ? 'left' : 'right',
+                yAlign: 'center'
             };
         };
     }
@@ -957,8 +899,8 @@ $greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
                     },
                     tooltip: {
                         ...commonTooltip,
-                        position: 'outerArc',
-                        caretPadding: 14,
+                        position: 'outsideDonut',
+                        caretPadding: 12,
                         confine: true,
                         callbacks: {
                             title: function (items) {

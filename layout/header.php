@@ -1188,7 +1188,7 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 overflow-x: hidden;
                 padding-left: env(safe-area-inset-left);
                 padding-right: env(safe-area-inset-right);
-                padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important;
+                padding-bottom: calc(120px + env(safe-area-inset-bottom)) !important;
             }
             .content-area > main {
                 padding: 0.85rem !important;
