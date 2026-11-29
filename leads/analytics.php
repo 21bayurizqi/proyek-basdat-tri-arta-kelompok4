@@ -367,7 +367,7 @@ $topChannelBadgeText = $topChannelName !== null
             padding: 0.72rem 0.75rem !important;
             min-width: 0 !important;
             max-width: 100% !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             border-radius: 14px !important;
         }
         .crm-card-title {
@@ -377,33 +377,56 @@ $topChannelBadgeText = $topChannelName !== null
         .crm-charts-grid-2x2 .crm-card-sub {
             display: none;
         }
+        .crm-charts-grid-2x2 > .crm-chart-full-mobile {
+            grid-column: 1 / -1 !important;
+        }
+        .crm-charts-grid-2x2 > .crm-chart-full-mobile .crm-card-title {
+            font-size: 0.92rem !important;
+        }
+        .crm-charts-grid-2x2 > .crm-chart-full-mobile .crm-card-sub {
+            display: block !important;
+            font-size: 11.5px;
+        }
         .crm-charts-grid-2x2 .crm-chart-box,
         .crm-charts-grid-2x2 .crm-chart-box.tall {
-            height: 122px !important;
-            min-height: 122px !important;
-            max-height: 122px !important;
+            height: 132px !important;
+            min-height: 132px !important;
+            max-height: 132px !important;
             margin-top: 0.5rem !important;
             min-width: 0 !important;
             max-width: 100% !important;
-            overflow: hidden !important;
+            overflow: visible !important;
+        }
+        .crm-charts-grid-2x2 > .crm-chart-full-mobile .crm-chart-box.tall {
+            height: 205px !important;
+            min-height: 205px !important;
+            max-height: 230px !important;
+            margin-top: 0.65rem !important;
         }
         .crm-trend-card .crm-chart-box.tall {
-            height: 155px !important;
-            min-height: 155px !important;
-            max-height: 155px !important;
+            height: 165px !important;
+            min-height: 165px !important;
+            max-height: 165px !important;
             margin-top: 0.65rem !important;
             min-width: 0 !important;
             max-width: 100% !important;
-            overflow: hidden !important;
+            overflow: visible !important;
+        }
+        .crm-chart-box canvas {
+            max-width: 100% !important;
         }
         .channel-center-kpi {
             top: 40%;
+            max-width: 58%;
         }
         .channel-center-kpi > div:first-child {
-            font-size: 1.05rem !important;
+            font-size: clamp(13px, 3.5vw, 20px) !important;
+            line-height: 1.05 !important;
         }
         .channel-center-kpi > div:last-child {
-            font-size: 9px !important;
+            font-size: clamp(9px, 2.2vw, 11px) !important;
+            line-height: 1.1 !important;
+            margin-top: 2px;
         }
         .crm-charts-grid-2x2 .crm-empty-state {
             padding: 0.5rem !important;
@@ -629,9 +652,9 @@ $topChannelBadgeText = $topChannelName !== null
         </div>
     </div>
 
-    <!-- BARIS GRAFIK 3: Statistik Indikator Kemenangan (Win) & Kekalahan (Loss) Berdampingan -->
+    <!-- BARIS GRAFIK 3: Statistik Indikator Kemenangan (Win) & Kekalahan (Loss) Berdampingan (Full-width 1 kolom di Mobile <= 900px) -->
     <div class="row g-4 mb-4 crm-charts-grid-2x2">
-        <div class="col-lg-6">
+        <div class="col-lg-6 crm-chart-full-mobile">
             <div class="analytics-card crm-analytics-card">
                 <div class="d-flex align-items-start justify-content-between gap-2">
                     <div>
@@ -656,7 +679,7 @@ $topChannelBadgeText = $topChannelName !== null
             </div>
         </div>
 
-        <div class="col-lg-6">
+        <div class="col-lg-6 crm-chart-full-mobile">
             <div class="analytics-card crm-analytics-card">
                 <div class="d-flex align-items-start justify-content-between gap-2">
                     <div>
@@ -747,13 +770,125 @@ $topChannelBadgeText = $topChannelName !== null
     Chart.defaults.font.size = isCompactViewport ? 10 : 13;
     Chart.defaults.color = '#475569';
 
-    const commonTooltip = {
+    function wrapTooltipLines(text, maxLen) {
+        const str = String(text || '').trim();
+        if (!str || !isCompactViewport || str.length <= maxLen) return str;
+        const words = str.split(/\s+/);
+        const lines = [];
+        let line = '';
+        words.forEach(function (w) {
+            if (!line) {
+                line = w;
+            } else if ((line + ' ' + w).length <= maxLen) {
+                line += ' ' + w;
+            } else {
+                lines.push(line);
+                line = w;
+            }
+        });
+        if (line) lines.push(line);
+        return lines;
+    }
+
+    let crmMobileTipEl = null;
+    function getCrmMobileTipEl() {
+        if (crmMobileTipEl) return crmMobileTipEl;
+        crmMobileTipEl = document.createElement('div');
+        crmMobileTipEl.id = 'taCrmFloatingTooltip';
+        crmMobileTipEl.style.cssText = [
+            'position:fixed',
+            'z-index:1065',
+            'pointer-events:none',
+            'background:rgba(6,42,78,0.96)',
+            'color:#F8FAFC',
+            'border:1px solid rgba(255,255,255,0.14)',
+            'border-radius:10px',
+            'padding:7px 9px',
+            'font-size:10.5px',
+            'line-height:1.35',
+            'max-width:min(220px, calc(100vw - 24px))',
+            'box-shadow:0 10px 26px rgba(6,42,78,0.28)',
+            'opacity:0',
+            'transition:opacity 0.12s ease',
+            'word-break:break-word'
+        ].join(';');
+        document.body.appendChild(crmMobileTipEl);
+        return crmMobileTipEl;
+    }
+
+    function crmMobileExternalTooltip(context) {
+        const { chart, tooltip } = context;
+        const el = getCrmMobileTipEl();
+        if (tooltip.opacity === 0) {
+            el.style.opacity = '0';
+            return;
+        }
+        let html = '';
+        if (tooltip.title && tooltip.title.length) {
+            html += '<div style="font-weight:700;color:#FFFFFF;margin-bottom:3px;font-size:11px;">' +
+                tooltip.title.map(function (t) { return String(t).replace(/</g, '&lt;'); }).join('<br>') +
+                '</div>';
+        }
+        if (tooltip.body && tooltip.body.length) {
+            tooltip.body.forEach(function (b, i) {
+                const colors = tooltip.labelColors && tooltip.labelColors[i];
+                const bg = colors ? colors.backgroundColor : '#F38218';
+                const lines = (b.lines || []).map(function (l) { return String(l).replace(/</g, '&lt;'); }).join('<br>');
+                html += '<div style="display:flex;align-items:flex-start;gap:5px;margin-top:2px;">' +
+                    '<span style="width:8px;height:8px;border-radius:2px;margin-top:3px;flex-shrink:0;background:' + bg + ';"></span>' +
+                    '<span>' + lines + '</span></div>';
+            });
+        }
+        el.innerHTML = html;
+        el.style.opacity = '1';
+
+        const rect = chart.canvas.getBoundingClientRect();
+        const tipW = el.offsetWidth || 160;
+        const tipH = el.offsetHeight || 48;
+        let left = rect.left + tooltip.caretX - (tipW / 2);
+        let top  = rect.top + tooltip.caretY - tipH - 10;
+        const pad = 10;
+        if (left < pad) left = pad;
+        if (left + tipW > window.innerWidth - pad) left = window.innerWidth - tipW - pad;
+        if (top < pad) top = rect.top + tooltip.caretY + 12;
+        if (top + tipH > window.innerHeight - pad) top = window.innerHeight - tipH - pad;
+        el.style.left = Math.round(left) + 'px';
+        el.style.top  = Math.round(top) + 'px';
+    }
+
+    if (isCompactViewport) {
+        window.addEventListener('scroll', function () {
+            if (crmMobileTipEl) crmMobileTipEl.style.opacity = '0';
+        }, { passive: true });
+    }
+
+    const commonTooltip = isCompactViewport ? {
+        enabled: false,
+        external: crmMobileExternalTooltip,
+        padding: 7,
+        cornerRadius: 8,
+        displayColors: true,
+    } : {
         backgroundColor: '#062A4E',
         titleColor: '#FFFFFF',
         bodyColor: '#F1F5F9',
         padding: 11,
         cornerRadius: 9,
         displayColors: true,
+    };
+
+    const centerChannelOverlayPlugin = {
+        id: 'centerChannelOverlay',
+        afterLayout: function (chart) {
+            const wrap = chart.canvas && chart.canvas.parentElement;
+            if (!wrap) return;
+            const overlay = wrap.querySelector('.channel-center-kpi');
+            if (!overlay || !chart.chartArea) return;
+            const cx = (chart.chartArea.left + chart.chartArea.right) / 2;
+            const cy = (chart.chartArea.top + chart.chartArea.bottom) / 2;
+            overlay.style.left = cx + 'px';
+            overlay.style.top  = cy + 'px';
+        }
     };
 
     // a. Sales Funnel Conversion (Horizontal Bar Chart)
@@ -770,7 +905,7 @@ $topChannelBadgeText = $topChannelName !== null
                     data: funnelData,
                     backgroundColor: ['#062A4E', '#0D559B', '#F38218', '#135E38'],
                     borderRadius: 9,
-                    barThickness: 26,
+                    barThickness: isCompactViewport ? 15 : 26,
                 }]
             },
             options: {
@@ -784,7 +919,7 @@ $topChannelBadgeText = $topChannelName !== null
                         callbacks: {
                             label: function (ctx) {
                                 const ratio = Math.round((ctx.parsed.x / baseCount) * 100);
-                                return ` ${ctx.parsed.x} prospek (${ratio}% terhadap New Lead)`;
+                                return wrapTooltipLines(` ${ctx.parsed.x} prospek (${ratio}% terhadap New Lead)`, 22);
                             }
                         }
                     }
@@ -816,19 +951,20 @@ $topChannelBadgeText = $topChannelName !== null
                 datasets: [{
                     data: <?= json_encode($channelValues) ?>,
                     backgroundColor: ['#135E38', '#F38218', '#0D559B', '#64748B'],
-                    borderWidth: 3,
+                    borderWidth: isCompactViewport ? 2 : 3,
                     borderColor: 'rgba(244, 248, 253, 0.95)',
                     hoverOffset: 7,
                 }]
             },
+            plugins: [centerChannelOverlayPlugin],
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '66%',
+                cutout: '75%',
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { usePointStyle: true, pointStyle: 'circle', padding: 14, color: '#062A4E', font: { size: 12.5, weight: '500' } }
+                        labels: { usePointStyle: true, pointStyle: 'circle', padding: isCompactViewport ? 6 : 14, boxWidth: isCompactViewport ? 7 : 10, color: '#062A4E', font: { size: isCompactViewport ? 9.5 : 12.5, weight: '500' } }
                     },
                     tooltip: {
                         ...commonTooltip,
@@ -836,7 +972,7 @@ $topChannelBadgeText = $topChannelName !== null
                             label: function (ctx) {
                                 const tot = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                 const pct = tot > 0 ? Math.round((ctx.parsed / tot) * 100) : 0;
-                                return ` ${ctx.label}: ${ctx.parsed} prospek (${pct}%)`;
+                                return wrapTooltipLines(` ${ctx.label}: ${ctx.parsed} prospek (${pct}%)`, 22);
                             }
                         }
                     }
@@ -1051,7 +1187,7 @@ $topChannelBadgeText = $topChannelName !== null
                     data: <?= json_encode($winIndValues) ?>,
                     backgroundColor: ['#10B981', '#059669', '#0D559B', '#14B8A6', '#06B6D4', '#84CC16'],
                     borderRadius: 8,
-                    maxBarThickness: 28,
+                    maxBarThickness: isCompactViewport ? 22 : 28,
                 }]
             },
             options: {
@@ -1064,7 +1200,7 @@ $topChannelBadgeText = $topChannelName !== null
                         ...commonTooltip,
                         callbacks: {
                             label: function (ctx) {
-                                return ` ${ctx.parsed.x} deal menang (${ctx.label})`;
+                                return wrapTooltipLines(` ${ctx.parsed.x} deal menang (${ctx.label})`, 22);
                             }
                         }
                     }
@@ -1077,7 +1213,11 @@ $topChannelBadgeText = $topChannelName !== null
                         border: { display: false }
                     },
                     y: {
-                        ticks: { color: '#062A4E', font: { weight: '600' } },
+                        ticks: {
+                            autoSkip: false,
+                            color: '#062A4E',
+                            font: { size: isCompactViewport ? 11 : 13, weight: '600' }
+                        },
                         grid: { display: false },
                         border: { display: false }
                     }
@@ -1098,7 +1238,7 @@ $topChannelBadgeText = $topChannelName !== null
                     data: <?= json_encode($lossIndValues) ?>,
                     backgroundColor: ['#F43F5E', '#DC2626', '#F38218', '#B45309', '#9F1239', '#64748B'],
                     borderRadius: 8,
-                    maxBarThickness: 28,
+                    maxBarThickness: isCompactViewport ? 22 : 28,
                 }]
             },
             options: {
@@ -1111,7 +1251,7 @@ $topChannelBadgeText = $topChannelName !== null
                         ...commonTooltip,
                         callbacks: {
                             label: function (ctx) {
-                                return ` ${ctx.parsed.x} proyek gagal (${ctx.label})`;
+                                return wrapTooltipLines(` ${ctx.parsed.x} proyek gagal (${ctx.label})`, 22);
                             }
                         }
                     }
@@ -1124,7 +1264,11 @@ $topChannelBadgeText = $topChannelName !== null
                         border: { display: false }
                     },
                     y: {
-                        ticks: { color: '#062A4E', font: { weight: '600' } },
+                        ticks: {
+                            autoSkip: false,
+                            color: '#062A4E',
+                            font: { size: isCompactViewport ? 11 : 13, weight: '600' }
+                        },
                         grid: { display: false },
                         border: { display: false }
                     }

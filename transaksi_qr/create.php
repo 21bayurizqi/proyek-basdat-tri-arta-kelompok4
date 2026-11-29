@@ -182,7 +182,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $successMsg = $isAutoApprove
                     ? "Transaksi $id_keluar otomatis disetujui (Approved) & stok gudang telah diperbarui!"
                     : "Pengajuan $id_keluar berhasil dicatat (Pending Approval). Stok gudang akan dipotong setelah disetujui.";
-                header('Location: /transaksi_qr/index.php?msg=' . urlencode($successMsg));
+                header('Location: /transaksi_qr/approval.php?msg=' . urlencode($successMsg));
                 exit;
             }
         } catch (PDOException $e) {

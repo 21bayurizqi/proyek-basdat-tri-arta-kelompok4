@@ -235,7 +235,7 @@ $hasWinLossData  = ($leadsClosed > 0);
             padding: 0.72rem 0.75rem !important;
             min-width: 0 !important;
             max-width: 100% !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             border-radius: 14px !important;
         }
         .charts-grid-2x2 .analytics-card-head {
@@ -254,21 +254,29 @@ $hasWinLossData  = ($leadsClosed > 0);
             padding: 2px 7px !important;
         }
         .charts-grid-2x2 .chart-canvas-wrap {
-            height: 122px !important;
-            min-height: 122px !important;
-            max-height: 122px !important;
+            height: 132px !important;
+            min-height: 132px !important;
+            max-height: 132px !important;
             min-width: 0 !important;
             max-width: 100% !important;
-            overflow: hidden !important;
+            overflow: visible !important;
+        }
+        .charts-grid-2x2 .chart-canvas-wrap canvas {
+            max-width: 100% !important;
         }
         .charts-grid-2x2 .doughnut-center-kpi {
             top: 41%;
+            max-width: 58%;
         }
         .charts-grid-2x2 .doughnut-center-val {
-            font-size: 1.05rem !important;
+            font-size: clamp(13px, 3.5vw, 20px) !important;
+            line-height: 1.05 !important;
         }
         .charts-grid-2x2 .doughnut-center-lbl {
-            font-size: 0.54rem !important;
+            font-size: clamp(9px, 2.2vw, 11px) !important;
+            line-height: 1.1 !important;
+            margin-top: 2px;
+            letter-spacing: 0.02em;
         }
         .charts-grid-2x2 .chart-empty-state {
             padding: 0.5rem !important;
@@ -490,7 +498,7 @@ $hasWinLossData  = ($leadsClosed > 0);
             </div>
             <div class="d-flex align-items-center gap-2">
                 <?php if ($pendingKeluar > 0): ?>
-                    <a href="/transaksi_qr/index.php" class="badge-pill-red text-decoration-none py-1 px-2">
+                    <a href="/transaksi_qr/approval.php" class="badge-pill-red text-decoration-none py-1 px-2">
                         <?= $pendingKeluar ?> Pending QR
                     </a>
                 <?php endif; ?>
@@ -561,13 +569,126 @@ $hasWinLossData  = ($leadsClosed > 0);
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
     Chart.defaults.color = '#6B7280';
 
-    const commonTooltip = {
+    function wrapTooltipLines(text, maxLen) {
+        const str = String(text || '').trim();
+        if (!str || !isCompactViewport || str.length <= maxLen) return str;
+        const words = str.split(/\s+/);
+        const lines = [];
+        let line = '';
+        words.forEach(function (w) {
+            if (!line) {
+                line = w;
+            } else if ((line + ' ' + w).length <= maxLen) {
+                line += ' ' + w;
+            } else {
+                lines.push(line);
+                line = w;
+            }
+        });
+        if (line) lines.push(line);
+        return lines;
+    }
+
+    // Floating HTML Tooltip anti-clip khusus layar mobile/tablet (<= 900px)
+    let mobileTipEl = null;
+    function getMobileTooltipEl() {
+        if (mobileTipEl) return mobileTipEl;
+        mobileTipEl = document.createElement('div');
+        mobileTipEl.id = 'taChartFloatingTooltip';
+        mobileTipEl.style.cssText = [
+            'position:fixed',
+            'z-index:1065',
+            'pointer-events:none',
+            'background:rgba(6,42,78,0.96)',
+            'color:#F8FAFC',
+            'border:1px solid rgba(255,255,255,0.14)',
+            'border-radius:10px',
+            'padding:7px 9px',
+            'font-size:10.5px',
+            'line-height:1.35',
+            'max-width:min(220px, calc(100vw - 24px))',
+            'box-shadow:0 10px 26px rgba(6,42,78,0.28)',
+            'opacity:0',
+            'transition:opacity 0.12s ease',
+            'word-break:break-word'
+        ].join(';');
+        document.body.appendChild(mobileTipEl);
+        return mobileTipEl;
+    }
+
+    function mobileExternalTooltip(context) {
+        const { chart, tooltip } = context;
+        const el = getMobileTooltipEl();
+        if (tooltip.opacity === 0) {
+            el.style.opacity = '0';
+            return;
+        }
+        let html = '';
+        if (tooltip.title && tooltip.title.length) {
+            html += '<div style="font-weight:700;color:#FFFFFF;margin-bottom:3px;font-size:11px;">' +
+                tooltip.title.map(function (t) { return String(t).replace(/</g, '&lt;'); }).join('<br>') +
+                '</div>';
+        }
+        if (tooltip.body && tooltip.body.length) {
+            tooltip.body.forEach(function (b, i) {
+                const colors = tooltip.labelColors && tooltip.labelColors[i];
+                const bg = colors ? colors.backgroundColor : '#F38218';
+                const lines = (b.lines || []).map(function (l) { return String(l).replace(/</g, '&lt;'); }).join('<br>');
+                html += '<div style="display:flex;align-items:flex-start;gap:5px;margin-top:2px;">' +
+                    '<span style="width:8px;height:8px;border-radius:2px;margin-top:3px;flex-shrink:0;background:' + bg + ';"></span>' +
+                    '<span>' + lines + '</span></div>';
+            });
+        }
+        el.innerHTML = html;
+        el.style.opacity = '1';
+
+        const rect = chart.canvas.getBoundingClientRect();
+        const tipW = el.offsetWidth || 160;
+        const tipH = el.offsetHeight || 48;
+        let left = rect.left + tooltip.caretX - (tipW / 2);
+        let top  = rect.top + tooltip.caretY - tipH - 10;
+        const pad = 10;
+        if (left < pad) left = pad;
+        if (left + tipW > window.innerWidth - pad) left = window.innerWidth - tipW - pad;
+        if (top < pad) top = rect.top + tooltip.caretY + 12;
+        if (top + tipH > window.innerHeight - pad) top = window.innerHeight - tipH - pad;
+        el.style.left = Math.round(left) + 'px';
+        el.style.top  = Math.round(top) + 'px';
+    }
+
+    if (isCompactViewport) {
+        window.addEventListener('scroll', function () {
+            if (mobileTipEl) mobileTipEl.style.opacity = '0';
+        }, { passive: true });
+    }
+
+    const commonTooltip = isCompactViewport ? {
+        enabled: false,
+        external: mobileExternalTooltip,
+        padding: 7,
+        cornerRadius: 8,
+        displayColors: true,
+    } : {
         backgroundColor: '#062A4E',
         titleColor: '#FFFFFF',
         bodyColor: '#F3F4F6',
         padding: 10,
         cornerRadius: 8,
         displayColors: true,
+    };
+
+    const centerDoughnutOverlayPlugin = {
+        id: 'centerDoughnutOverlay',
+        afterLayout: function (chart) {
+            const wrap = chart.canvas && chart.canvas.parentElement;
+            if (!wrap) return;
+            const overlay = wrap.querySelector('.doughnut-center-kpi');
+            if (!overlay || !chart.chartArea) return;
+            const cx = (chart.chartArea.left + chart.chartArea.right) / 2;
+            const cy = (chart.chartArea.top + chart.chartArea.bottom) / 2;
+            overlay.style.left = cx + 'px';
+            overlay.style.top  = cy + 'px';
+        }
     };
 
     // CHART 1: Kesehatan Stok Material (Doughnut Chart)
@@ -586,10 +707,11 @@ $hasWinLossData  = ($leadsClosed > 0);
                     hoverOffset: 6,
                 }]
             },
+            plugins: [centerDoughnutOverlayPlugin],
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: '70%',
+                cutout: '75%',
                 plugins: {
                     legend: {
                         position: 'bottom',
@@ -601,7 +723,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                             label: function (ctx) {
                                 const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                 const pct = total > 0 ? Math.round((ctx.parsed / total) * 100) : 0;
-                                return ` ${ctx.label}: ${ctx.parsed} material (${pct}%)`;
+                                return wrapTooltipLines(` ${ctx.label}: ${ctx.parsed} material (${pct}%)`, 22);
                             }
                         }
                     }
@@ -640,7 +762,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                         callbacks: {
                             label: function (ctx) {
                                 const unit = katUnits[ctx.dataIndex] ?? 0;
-                                return ` ${ctx.parsed.x} jenis material (${unit.toLocaleString('id-ID')} total unit)`;
+                                return wrapTooltipLines(` ${ctx.parsed.x} jenis material (${unit.toLocaleString('id-ID')} total unit)`, 22);
                             }
                         }
                     }
@@ -691,7 +813,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                         ...commonTooltip,
                         callbacks: {
                             label: function (ctx) {
-                                return ` ${ctx.parsed.y} prospek pada tahap ${ctx.label}`;
+                                return wrapTooltipLines(` ${ctx.parsed.y} prospek pada tahap ${ctx.label}`, 22);
                             }
                         }
                     }
@@ -743,7 +865,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                             label: function (ctx) {
                                 const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                 const pct = total > 0 ? Math.round((ctx.parsed / total) * 100) : 0;
-                                return ` ${ctx.label}: ${ctx.parsed} proyek (${pct}%)`;
+                                return wrapTooltipLines(` ${ctx.label}: ${ctx.parsed} proyek (${pct}%)`, 22);
                             }
                         }
                     }

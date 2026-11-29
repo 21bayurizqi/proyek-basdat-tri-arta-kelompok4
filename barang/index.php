@@ -379,8 +379,8 @@ SVG;
         </div>
     </div>
 
-    <!-- List Baris Material (Persis Struktur Kolom Referensi Dribbble) -->
-    <div class="dribbble-list">
+    <!-- List Baris Material Desktop (> 900px — Persis Struktur Kolom Referensi Dribbble) -->
+    <div class="dribbble-list desktop-table-view">
         <div class="table-responsive">
             <table class="dribbble-table">
                 <tbody>
@@ -506,6 +506,112 @@ SVG;
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <!-- TAMPILAN MOBILE CARD LIST ALL MATERIAL (<= 900px) -->
+    <div class="mobile-card-list" aria-label="Daftar Material Gudang Mobile">
+        <?php if (count($materials) === 0): ?>
+            <div class="mcard text-center py-4 text-muted" style="font-size: 13.5px;">
+                Material tidak ditemukan.
+            </div>
+        <?php else: ?>
+            <?php foreach ($materials as $m):
+                $targetIdeal = max(1, $m['batas_minimum'] * 2);
+                $persenStok  = min(100, (int)round(($m['total_stok'] / $targetIdeal) * 100));
+                if ($m['total_stok'] >= $m['batas_minimum'] * 1.5) {
+                    $perfLabel = 'Excellent';
+                    $perfColor = '#135E38';
+                    $perfBg    = '#ECFDF5';
+                } elseif ($m['total_stok'] >= $m['batas_minimum']) {
+                    $perfLabel = 'Good';
+                    $perfColor = '#0D559B';
+                    $perfBg    = '#EFF6FF';
+                } else {
+                    $perfLabel = 'Low Stock';
+                    $perfColor = '#C2410C';
+                    $perfBg    = '#FFF7ED';
+                }
+                $matImgSrc = resolveMaterialImageSrc($m['gambar'] ?? null, $m['foto_data'] ?? null, __DIR__ . '/..');
+            ?>
+            <div class="mcard is-clickable material-row-clickable" data-mat-id="<?= htmlspecialchars($m['id_material']) ?>">
+                <div class="mcard-head">
+                    <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
+                        <?php if ($matImgSrc !== ''): ?>
+                            <img src="<?= htmlspecialchars($matImgSrc) ?>" alt="<?= htmlspecialchars($m['nama_material']) ?>" style="width: 48px; height: 48px; object-fit: cover; border-radius: 12px; border: 1px solid #D8E2EC; flex-shrink: 0;">
+                        <?php else: ?>
+                            <div class="prod-thumb" style="width: 48px; height: 48px; flex-shrink: 0;">
+                                <i class="bi bi-box-seam"></i>
+                            </div>
+                        <?php endif; ?>
+                        <div class="min-w-0">
+                            <div class="mcard-title"><?= htmlspecialchars($m['nama_material']) ?></div>
+                            <div class="mcard-sub">
+                                <strong style="color: var(--ta-blue);"><?= htmlspecialchars($m['id_material']) ?></strong>
+                                &bull; <span style="color: var(--ta-orange);">&#9733;</span> <?= htmlspecialchars($m['merek'] ?? 'Standard') ?>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mcard-badges">
+                    <span class="mcard-badge" style="background: <?= $perfBg ?>; color: <?= $perfColor ?>; border: 1px solid <?= $perfColor ?>33;">
+                        <i class="bi bi-activity"></i> <?= $perfLabel ?> (<?= $persenStok ?>%)
+                    </span>
+                    <span class="mcard-badge" style="background: #F1F5F9; color: var(--ta-navy); border: 1px solid rgba(13, 85, 155, 0.14);">
+                        <i class="bi bi-tag"></i> <?= htmlspecialchars($m['kategori']) ?>
+                    </span>
+                    <span class="mcard-badge" style="<?= $m['total_stok'] > 0 ? 'background: #ECFDF5; color: #135E38;' : 'background: #FEF2F2; color: #DC2626;' ?>">
+                        <?= $m['total_stok'] > 0 ? 'Tersedia' : 'Stok Kosong' ?>
+                    </span>
+                </div>
+
+                <div class="mcard-grid">
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Total Stok</div>
+                        <div class="mcard-kv-val"><?= number_format($m['total_stok']) ?> <?= htmlspecialchars($m['satuan']) ?></div>
+                    </div>
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Batas Minimum</div>
+                        <div class="mcard-kv-val"><?= (int)$m['batas_minimum'] ?> <?= htmlspecialchars($m['satuan']) ?></div>
+                    </div>
+                </div>
+
+                <div class="mcard-actions no-row-click">
+                    <button type="button"
+                            class="btn-toolbar-white btn-qr-trigger no-row-click"
+                            style="width: auto; height: auto; padding: 6px 12px; font-size: 12.5px;"
+                            data-qr-id="<?= htmlspecialchars($m['id_material']) ?>"
+                            data-qr-name="<?= htmlspecialchars($m['nama_material']) ?>"
+                            data-qr-cat="<?= htmlspecialchars($m['kategori']) ?>"
+                            data-qr-merek="<?= htmlspecialchars($m['merek'] ?? 'Standard') ?>"
+                            data-qr-satuan="<?= htmlspecialchars($m['satuan']) ?>">
+                        <i class="bi bi-qr-code"></i> QR Label
+                    </button>
+
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button"
+                                class="btn-toolbar-primary btn-detail-trigger no-row-click"
+                                style="padding: 6px 12px; font-size: 12.5px;"
+                                data-mat-id="<?= htmlspecialchars($m['id_material']) ?>">
+                            <i class="bi bi-eye"></i> Detail
+                        </button>
+                        <?php if ($canManageMaterial): ?>
+                            <a href="/barang/edit.php?id=<?= urlencode($m['id_material']) ?>" class="row-act-icon no-row-click" style="width: 38px; height: 38px;" title="Edit Material">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="/barang/delete.php?id=<?= urlencode($m['id_material']) ?>"
+                               class="row-act-icon del no-row-click"
+                               style="width: 38px; height: 38px;"
+                               title="Hapus Material"
+                               onclick="return confirm('Hapus material <?= htmlspecialchars($m['nama_material']) ?>?')">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 
     <!-- Pagination Bar Bawah (Persis: Previous | Page 1 of X | Next) -->

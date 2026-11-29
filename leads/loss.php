@@ -437,7 +437,7 @@ include __DIR__ . '/../layout/header.php';
         <span class="text-muted" style="font-size: 13.5px;"><?= count($filteredLossRows) ?> Proyek &bull; Klik baris untuk detail evaluasi &amp; lokasi</span>
     </div>
 
-    <div class="dribbble-list">
+    <div class="dribbble-list desktop-table-view">
         <div class="table-responsive">
             <table class="dribbble-table">
                 <thead>
@@ -509,6 +509,82 @@ include __DIR__ . '/../layout/header.php';
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <!-- TAMPILAN MOBILE CARD LIST EVALUASI PROYEK LOSS (<= 900px) -->
+    <div class="mobile-card-list" aria-label="Daftar Evaluasi Proyek Loss Mobile">
+        <?php if (count($filteredLossRows) === 0): ?>
+            <div class="mcard text-center py-4 text-muted" style="font-size: 13.5px;">
+                <?= $keyword !== '' ? 'Tidak ada Proyek Loss yang cocok dengan pencarian.' : 'Belum ada proyek berstatus Loss.' ?>
+            </div>
+        <?php else: ?>
+            <?php foreach ($filteredLossRows as $r):
+                $proyekTitle = trim((string)($r['nama_proyek_prospek'] ?? '')) !== '' ? trim((string)$r['nama_proyek_prospek']) : $r['nama_klien'];
+                $sumberLabel = $r['sumber_informasi'] ?? '-';
+                if ($sumberLabel === 'Lainnya' && !empty(trim((string)($r['sumber_lainnya'] ?? '')))) {
+                    $sumberLabel = 'Lainnya (' . trim((string)$r['sumber_lainnya']) . ')';
+                }
+                $alasanRingkas = trim((string)($r['alasan_hasil'] ?? ''));
+                if ($alasanRingkas === '') {
+                    $alasanRingkas = trim((string)($r['alasan_loss'] ?? ''));
+                }
+                $isSvRow       = pgBool($r['is_site_visit'] ?? false);
+                $tglSvRow      = !empty($r['tgl_site_visit']) ? formatIndoShortDate(substr((string)$r['tgl_site_visit'], 0, 10)) : '';
+                $indLossLabel  = trim((string)($r['indikator_hasil'] ?? '')) ?: 'Loss';
+            ?>
+            <div class="mcard is-clickable loss-row-clickable" data-loss-lead-id="<?= (int)$r['id_lead'] ?>">
+                <div class="mcard-head">
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="mcard-title"><?= htmlspecialchars($proyekTitle) ?></div>
+                        <div class="mcard-sub">
+                            <strong style="color: var(--ta-blue);">#<?= (int)$r['id_lead'] ?></strong> &bull; <?= htmlspecialchars($r['nama_klien']) ?>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mcard-badges">
+                    <span class="mcard-badge" style="background: #FFF1F2; color: #BE123C; border: 1px solid rgba(244, 63, 94, 0.28);">
+                        <i class="bi bi-exclamation-circle-fill"></i> <?= htmlspecialchars($indLossLabel) ?>
+                    </span>
+                    <span class="mcard-badge" style="background: #EFF6FF; color: var(--ta-blue); border: 1px solid rgba(13, 85, 155, 0.2);">
+                        <i class="bi bi-megaphone"></i> <?= htmlspecialchars($sumberLabel) ?>
+                    </span>
+                    <?php if ($isSvRow): ?>
+                        <span class="mcard-badge" style="background: #ECFDF5; color: #059669; border: 1px solid rgba(16, 185, 129, 0.26);">
+                            <i class="bi bi-check-lg"></i> Site Visit<?= $tglSvRow !== '' ? ' (' . htmlspecialchars($tglSvRow) . ')' : '' ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="mcard-badge" style="background: #F1F5F9; color: #64748B; border: 1px solid rgba(100, 116, 139, 0.2);">
+                            Tanpa Site Visit
+                        </span>
+                    <?php endif; ?>
+                </div>
+
+                <div class="mcard-grid">
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Staf PIC</div>
+                        <div class="mcard-kv-val"><?= htmlspecialchars($r['nama_pic'] ?? '-') ?></div>
+                    </div>
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Estimasi Nilai</div>
+                        <div class="mcard-kv-val"><?= ($r['nilai_proyek'] !== null && (float)$r['nilai_proyek'] > 0) ? htmlspecialchars(formatRupiah((float)$r['nilai_proyek'])) : '-' ?></div>
+                    </div>
+                </div>
+
+                <div class="mcard-reason">
+                    <div class="mcard-kv-lbl mb-1">Ringkasan Alasan Evaluasi</div>
+                    <div><?= htmlspecialchars($alasanRingkas !== '' ? $alasanRingkas : 'Belum ada catatan evaluasi.') ?></div>
+                </div>
+
+                <div class="mcard-actions">
+                    <span class="text-muted" style="font-size: 12px;">Tap kartu untuk evaluasi &amp; lokasi</span>
+                    <span class="fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12.5px; color: #BE123C;">
+                        Detail Evaluasi <i class="bi bi-chevron-right"></i>
+                    </span>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 </main>
 

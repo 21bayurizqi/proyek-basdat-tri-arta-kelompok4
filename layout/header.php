@@ -12,9 +12,11 @@ $isLeadsIndex     = ($currentPath === '/leads/index.php' || $currentPath === '/l
 $isLeadsCreate    = ($currentPath === '/leads/create.php');
 $isLeadsWin       = ($currentPath === '/leads/win.php');
 $isLeadsLoss      = ($currentPath === '/leads/loss.php');
-$isBarang         = str_starts_with($currentPath, '/barang/');
-$isTransaksi      = str_starts_with($currentPath, '/transaksi_qr/');
-$activeKategori   = ($isBarang && isset($_GET['kategori'])) ? trim((string)$_GET['kategori']) : '';
+$isBarang            = str_starts_with($currentPath, '/barang/');
+$isTransaksi         = str_starts_with($currentPath, '/transaksi_qr/');
+$isTransaksiApproval = ($currentPath === '/transaksi_qr/approval.php');
+$isTransaksiScanner  = ($isTransaksi && !$isTransaksiApproval);
+$activeKategori      = ($isBarang && isset($_GET['kategori'])) ? trim((string)$_GET['kategori']) : '';
 
 $countPending = isset($pdo) ? (int)$pdo->query("SELECT COUNT(*) FROM barang_keluar WHERE status_approval = 'Pending Approval'")->fetchColumn() : 0;
 $countMat     = isset($pdo) ? (int)$pdo->query("SELECT COUNT(*) FROM material")->fetchColumn() : 0;
@@ -44,17 +46,19 @@ if (isset($pdo)) {
 }
 
 $pageTitle = match (true) {
-    $isTransaksi      => 'Scan & Barang Keluar — PT Tri Arta Konstruksi',
-    $isLeadsAnalytics => 'Analitik & Rangkuman CRM — PT Tri Arta Konstruksi',
-    $isLeadsWin       => 'Proyek Win — PT Tri Arta Konstruksi',
-    $isLeadsLoss      => 'Proyek Loss — PT Tri Arta Konstruksi',
-    $isLeads          => 'Pipeline Leads CRM — PT Tri Arta Konstruksi',
-    $isBarang         => 'All Material — PT Tri Arta Konstruksi',
-    default           => 'Executive Summary — PT Tri Arta Konstruksi',
+    $isTransaksiApproval => 'Approval Barang Keluar — PT Tri Arta Konstruksi',
+    $isTransaksi         => 'Scan & Barang Keluar — PT Tri Arta Konstruksi',
+    $isLeadsAnalytics    => 'Analitik & Rangkuman CRM — PT Tri Arta Konstruksi',
+    $isLeadsWin          => 'Proyek Win — PT Tri Arta Konstruksi',
+    $isLeadsLoss         => 'Proyek Loss — PT Tri Arta Konstruksi',
+    $isLeads             => 'Pipeline Leads CRM — PT Tri Arta Konstruksi',
+    $isBarang            => 'All Material — PT Tri Arta Konstruksi',
+    default              => 'Executive Summary — PT Tri Arta Konstruksi',
 };
 
 $mobilePageHeading = match (true) {
-    $isTransaksi                        => 'Scan & Barang Keluar',
+    $isTransaksiApproval                => 'Approval Barang Keluar',
+    $isTransaksi                        => 'Scan QR',
     $isLeadsAnalytics                   => 'Analitik & Rangkuman CRM',
     $isLeadsWin                         => 'Proyek Win',
     $isLeadsLoss                        => 'Proyek Loss',
@@ -1048,6 +1052,11 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             display: none;
         }
 
+        /* Mobile Card Lists default hidden on Desktop (> 900px) */
+        .mobile-card-list {
+            display: none;
+        }
+
         @media (max-width: 900px) {
             *, *::before, *::after {
                 box-sizing: border-box;
@@ -1180,21 +1189,22 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 border-color: var(--ta-orange);
             }
 
-            /* 2. Fixed Bottom App Navigation Bar (5 Tab Utama) */
+            /* 2. Fixed Bottom App Navigation Bar (5 Tab Utama — GoPay QRIS Elevated Center) */
             .mobile-bottom-nav {
                 display: grid;
                 grid-template-columns: repeat(5, minmax(0, 1fr));
-                align-items: stretch;
+                align-items: end;
                 position: fixed;
                 left: 0;
                 right: 0;
                 bottom: 0;
                 z-index: 1045;
-                background: rgba(244, 248, 253, 0.96);
+                background: rgba(244, 248, 253, 0.98);
                 backdrop-filter: blur(14px);
                 -webkit-backdrop-filter: blur(14px);
                 border-top: 1px solid rgba(13, 85, 155, 0.18);
                 box-shadow: 0 -6px 24px rgba(6, 42, 78, 0.12);
+                overflow: visible;
                 padding-top: 5px;
                 padding-bottom: calc(6px + env(safe-area-inset-bottom));
                 padding-left: max(4px, env(safe-area-inset-left));
@@ -1241,22 +1251,57 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             .mbn-item.active i {
                 color: var(--ta-orange);
             }
-            .mbn-badge {
-                position: absolute;
-                top: 3px;
-                right: calc(50% - 17px);
-                min-width: 16px;
-                height: 16px;
-                padding: 0 4px;
-                border-radius: 999px;
-                background: #DC2626;
+            /* Center Elevated QRIS Squircle Button (GoPay Style) */
+            .mbn-qris-slot {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: flex-end;
+                min-width: 0;
+                min-height: 50px;
+                padding: 0 2px 3px;
+                text-decoration: none;
+                color: var(--ta-navy);
+                overflow: visible;
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .mbn-qris-fab {
+                width: 52px;
+                height: 52px;
+                border-radius: 16px;
+                background: linear-gradient(145deg, #0D559B 0%, #062A4E 100%);
                 color: #FFFFFF;
-                font-size: 9.5px;
-                font-weight: 700;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                border: 1.5px solid #F4F8FD;
+                font-size: 1.42rem;
+                line-height: 1;
+                transform: translateY(-14px);
+                margin-bottom: -11px;
+                border: 4px solid rgba(244, 248, 253, 0.98);
+                box-shadow: 0 -2px 10px rgba(6, 42, 78, 0.08), 0 8px 18px rgba(6, 42, 78, 0.3);
+                transition: transform 0.15s ease, box-shadow 0.15s ease;
+                flex-shrink: 0;
+            }
+            .mbn-qris-slot:active .mbn-qris-fab {
+                transform: translateY(-12px) scale(0.95);
+            }
+            .mbn-qris-slot.active .mbn-qris-fab {
+                box-shadow: 0 0 0 2px var(--ta-orange), 0 8px 20px rgba(13, 85, 155, 0.36);
+            }
+            .mbn-qris-label {
+                font-size: 10.5px;
+                font-weight: 700;
+                color: var(--ta-navy);
+                line-height: 1.15;
+                white-space: nowrap;
+                letter-spacing: -0.01em;
+            }
+            .mbn-qris-slot.active .mbn-qris-label {
+                color: var(--ta-orange);
             }
 
             /* 3. Full-Screen App Drawer (100dvh) */
@@ -1474,7 +1519,124 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 -webkit-tap-highlight-color: transparent;
             }
 
-            /* Tabel Data Lebar: Scroll Horizontal Halus */
+            /* Tabel Desktop disembunyikan & diganti Mobile Card List pada <= 900px */
+            .desktop-table-view {
+                display: none !important;
+            }
+            .mobile-card-list {
+                display: flex !important;
+                flex-direction: column;
+                gap: 11px;
+                width: 100%;
+                max-width: 100%;
+            }
+            .mcard {
+                background: linear-gradient(145deg, rgba(244, 248, 254, 0.95) 0%, rgba(254, 248, 242, 0.94) 100%);
+                border: 1px solid rgba(13, 85, 155, 0.17);
+                border-radius: 16px;
+                padding: 0.9rem 0.95rem;
+                box-shadow: 0 5px 16px rgba(6, 42, 78, 0.06);
+                width: 100%;
+                min-width: 0;
+                transition: border-color 0.14s ease, transform 0.12s ease;
+            }
+            .mcard.is-clickable {
+                cursor: pointer;
+            }
+            .mcard.is-clickable:active {
+                transform: scale(0.99);
+                border-color: var(--ta-blue);
+            }
+            .mcard-head {
+                display: flex;
+                align-items: flex-start;
+                justify-content: space-between;
+                gap: 10px;
+                margin-bottom: 8px;
+            }
+            .mcard-title {
+                font-size: 0.95rem;
+                font-weight: 700;
+                color: var(--ta-navy);
+                line-height: 1.28;
+                margin-bottom: 2px;
+                overflow-wrap: break-word;
+            }
+            .mcard-sub {
+                font-size: 12px;
+                color: var(--text-muted);
+                line-height: 1.35;
+                overflow-wrap: break-word;
+            }
+            .mcard-badges {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+                margin-bottom: 9px;
+            }
+            .mcard-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                white-space: nowrap;
+                padding: 3px 9px;
+                border-radius: 999px;
+                font-size: 11.5px;
+                font-weight: 600;
+                line-height: 1.3;
+                max-width: 100%;
+            }
+            .mcard-grid {
+                display: grid;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 8px;
+                padding: 8px 10px;
+                border-radius: 11px;
+                background: rgba(255, 255, 255, 0.65);
+                border: 1px solid rgba(13, 85, 155, 0.1);
+                margin-bottom: 8px;
+            }
+            .mcard-kv {
+                min-width: 0;
+            }
+            .mcard-kv-lbl {
+                font-size: 10.5px;
+                font-weight: 600;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+                color: #64748B;
+                line-height: 1.2;
+                margin-bottom: 2px;
+            }
+            .mcard-kv-val {
+                font-size: 13px;
+                font-weight: 700;
+                color: var(--ta-navy);
+                line-height: 1.3;
+                overflow-wrap: break-word;
+            }
+            .mcard-reason {
+                font-size: 12.5px;
+                color: #334155;
+                line-height: 1.45;
+                padding: 8px 10px;
+                border-radius: 10px;
+                background: rgba(255, 255, 255, 0.56);
+                border: 1px solid rgba(13, 85, 155, 0.09);
+            }
+            .mcard-actions {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-top: 10px;
+                padding-top: 9px;
+                border-top: 1px solid rgba(13, 85, 155, 0.12);
+                flex-wrap: wrap;
+            }
+
+            /* Tabel Data Lebar (fallback): Scroll Horizontal Halus */
             .dribbble-list {
                 width: 100%;
                 max-width: 100%;
@@ -1532,6 +1694,21 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             }
         }
 
+        /* Layar Sempit / HP Lipat Cover Screen (<= 360px) */
+        @media (max-width: 360px) {
+            .mbn-qris-fab {
+                width: 48px;
+                height: 48px;
+                border-radius: 15px;
+                font-size: 1.32rem;
+                transform: translateY(-13px);
+                margin-bottom: -10px;
+            }
+            .mbn-qris-label {
+                font-size: 10px;
+            }
+        }
+
         /* Layar Ultra-Sempit (Galaxy Z Fold Cover Screen ~280px–340px) */
         @media (max-width: 340px) {
             .content-area > main {
@@ -1549,6 +1726,18 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             }
             .mbn-item i {
                 font-size: 1.1rem;
+            }
+            .mbn-qris-fab {
+                width: 44px;
+                height: 44px;
+                border-radius: 14px;
+                font-size: 1.22rem;
+                transform: translateY(-12px);
+                margin-bottom: -9px;
+                border-width: 3px;
+            }
+            .mbn-qris-label {
+                font-size: 9.5px;
             }
             .btn-toolbar-white,
             .btn-toolbar-primary,
@@ -1575,14 +1764,14 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
         <a href="/leads/analytics.php" class="rail-icon rail-crm <?= $isLeads ? 'active' : '' ?>" title="Analitik &amp; Rangkuman CRM (Leads)">
             <i class="bi bi-speedometer2"></i>
         </a>
-        <a href="/barang/index.php" class="rail-icon <?= $isBarang ? 'active' : '' ?>" title="Modul SCM / Warehouse">
+        <a href="/barang/index.php" class="rail-icon <?= ($isBarang || $isTransaksiApproval) ? 'active' : '' ?>" title="Modul SCM / Warehouse">
             <i class="bi bi-box-seam"></i>
-        </a>
-        <a href="/transaksi_qr/index.php" class="rail-icon <?= $isTransaksi ? 'active' : '' ?>" title="Scan &amp; Barang Keluar">
-            <i class="bi bi-qr-code-scan"></i>
             <?php if ($countPending > 0): ?>
                 <span class="rail-pill-badge"><?= $countPending ?></span>
             <?php endif; ?>
+        </a>
+        <a href="/transaksi_qr/index.php" class="rail-icon <?= $isTransaksiScanner ? 'active' : '' ?>" title="Scan QR">
+            <i class="bi bi-qr-code-scan"></i>
         </a>
         <div class="dropend">
             <button type="button" class="rail-add" data-bs-toggle="dropdown" aria-expanded="false" title="Aksi Cepat">
@@ -1636,12 +1825,9 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 <i class="bi bi-grid-1x2"></i>
                 <span class="nav-label-text">Executive Summary</span>
             </a>
-            <a href="/transaksi_qr/index.php" class="menu-row mb-1 <?= $isTransaksi ? 'active' : '' ?>">
+            <a href="/transaksi_qr/index.php" class="menu-row mb-1 <?= $isTransaksiScanner ? 'active' : '' ?>">
                 <i class="bi bi-qr-code-scan"></i>
                 <span class="nav-label-text">Scan &amp; Barang Keluar</span>
-                <?php if ($countPending > 0): ?>
-                    <span class="badge-pill-red"><?= $countPending ?></span>
-                <?php endif; ?>
             </a>
 
             <!-- Bab 1: CRM & SALES (Level 1 Accordion) -->
@@ -1679,11 +1865,18 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                     <span>Inventory &amp; SCM</span>
                     <i class="bi bi-caret-up-fill nav-acc-caret"></i>
                 </button>
-                <div id="accInventoryScm" class="collapse show nav-acc-list" data-acc-key="scm" data-force-open="<?= $activeKategori !== '' ? '1' : '0' ?>">
+                <div id="accInventoryScm" class="collapse show nav-acc-list" data-acc-key="scm" data-force-open="<?= ($activeKategori !== '' || $isTransaksiApproval) ? '1' : '0' ?>">
                     <a href="/barang/index.php" class="menu-row <?= ($isBarang && $activeKategori === '') ? 'active' : '' ?>">
                         <i class="bi bi-box-seam"></i>
                         <span class="nav-label-text">All Material</span>
                         <span class="badge-pill-soft"><?= $countMat ?></span>
+                    </a>
+                    <a href="/transaksi_qr/approval.php" class="menu-row <?= $isTransaksiApproval ? 'active' : '' ?>">
+                        <i class="bi bi-clipboard2-check-fill" style="color: var(--ta-orange);"></i>
+                        <span class="nav-label-text">Approval Barang Keluar</span>
+                        <?php if ($countPending > 0): ?>
+                            <span class="badge-pill-red"><?= $countPending ?></span>
+                        <?php endif; ?>
                     </a>
 
                     <!-- Sub-Bab: Material Category (Level 2 Nested Accordion Dinamis) -->
@@ -1780,12 +1973,9 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 <i class="bi bi-grid-1x2-fill" style="color: var(--ta-navy);"></i>
                 <span class="mad-text">Executive Summary</span>
             </a>
-            <a href="/transaksi_qr/index.php" class="mad-nav-link <?= $isTransaksi ? 'active' : '' ?>">
+            <a href="/transaksi_qr/index.php" class="mad-nav-link <?= $isTransaksiScanner ? 'active' : '' ?>">
                 <i class="bi bi-qr-code-scan" style="color: var(--ta-blue);"></i>
-                <span class="mad-text">Scan &amp; Barang Keluar</span>
-                <?php if ($countPending > 0): ?>
-                    <span class="badge-pill-red"><?= $countPending ?></span>
-                <?php endif; ?>
+                <span class="mad-text">Scan QR</span>
             </a>
 
             <div class="mad-section-lbl">CRM &amp; Sales</div>
@@ -1814,6 +2004,13 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 <i class="bi bi-box-seam-fill" style="color: var(--ta-navy);"></i>
                 <span class="mad-text">All Material</span>
                 <span class="badge-pill-soft"><?= $countMat ?></span>
+            </a>
+            <a href="/transaksi_qr/approval.php" class="mad-nav-link <?= $isTransaksiApproval ? 'active' : '' ?>">
+                <i class="bi bi-clipboard2-check-fill" style="color: var(--ta-orange);"></i>
+                <span class="mad-text">Approval Barang Keluar</span>
+                <?php if ($countPending > 0): ?>
+                    <span class="badge-pill-red"><?= $countPending ?></span>
+                <?php endif; ?>
             </a>
 
             <div class="mad-section-lbl">Material Category</div>

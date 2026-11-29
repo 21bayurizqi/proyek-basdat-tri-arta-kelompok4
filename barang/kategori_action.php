@@ -10,7 +10,7 @@ $redirectBase = '/barang/index.php';
 if (!empty($_POST['return_to']) && is_string($_POST['return_to'])) {
     $candPath = parse_url($_POST['return_to'], PHP_URL_PATH) ?: '';
     // Arahkan kembali hanya ke halaman yang memiliki banner alert msg/err
-    if (in_array($candPath, ['/barang/index.php', '/leads/index.php', '/leads/win.php', '/leads/loss.php', '/transaksi_qr/index.php'], true)) {
+    if (in_array($candPath, ['/barang/index.php', '/leads/index.php', '/leads/win.php', '/leads/loss.php', '/transaksi_qr/index.php', '/transaksi_qr/approval.php'], true)) {
         $redirectBase = $candPath;
     }
 }

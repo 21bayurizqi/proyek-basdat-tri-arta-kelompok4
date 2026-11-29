@@ -488,7 +488,7 @@ include __DIR__ . '/../layout/header.php';
         <span class="text-muted" style="font-size: 13.5px;"><?= count($filteredWinRows) ?> Proyek &bull; Klik baris untuk detail alasan lengkap</span>
     </div>
 
-    <div class="dribbble-list">
+    <div class="dribbble-list desktop-table-view">
         <div class="table-responsive">
             <table class="dribbble-table">
                 <thead>
@@ -595,6 +595,110 @@ include __DIR__ . '/../layout/header.php';
                 </tbody>
             </table>
         </div>
+    </div>
+
+    <!-- TAMPILAN MOBILE CARD LIST PROYEK WIN (<= 900px) -->
+    <div class="mobile-card-list" aria-label="Daftar Proyek Win Mobile">
+        <?php if (count($filteredWinRows) === 0): ?>
+            <div class="mcard text-center py-4 text-muted" style="font-size: 13.5px;">
+                <?= $keyword !== '' ? 'Tidak ada Proyek Win yang cocok dengan pencarian.' : 'Belum ada proyek berstatus Win.' ?>
+            </div>
+        <?php else: ?>
+            <?php foreach ($filteredWinRows as $r):
+                $proyekTitle = trim((string)($r['nama_proyek_prospek'] ?? '')) !== '' ? trim((string)$r['nama_proyek_prospek']) : $r['nama_klien'];
+                $lokasi      = trim((string)($r['lokasi_proyek'] ?? ''));
+                $mapsQuery   = ($r['latitude'] !== null && $r['longitude'] !== null)
+                    ? ($r['latitude'] . ',' . $r['longitude'])
+                    : $lokasi;
+                $np = $r['nilai_proyek'] !== null ? (float)$r['nilai_proyek'] : null;
+                $kb = $r['keuntungan_bersih'] !== null ? (float)$r['keuntungan_bersih'] : null;
+                $mp = $r['margin_persen'] !== null
+                    ? (float)$r['margin_persen']
+                    : (($np !== null && $np > 0 && $kb !== null) ? round(($kb / $np) * 100, 2) : null);
+                $mMeta        = getMarginHealthMeta($mp);
+                $isSvRow      = pgBool($r['is_site_visit'] ?? false);
+                $tglSvRow     = !empty($r['tgl_site_visit']) ? formatIndoShortDate(substr((string)$r['tgl_site_visit'], 0, 10)) : '';
+                $indWinLabel  = trim((string)($r['indikator_hasil'] ?? '')) ?: 'Win';
+                $alasanWinTxt = trim((string)($r['alasan_hasil'] ?? ''));
+            ?>
+            <div class="mcard is-clickable win-row-clickable" data-win-lead-id="<?= (int)$r['id_lead'] ?>">
+                <div class="mcard-head">
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="mcard-title"><?= htmlspecialchars($proyekTitle) ?></div>
+                        <div class="mcard-sub">
+                            <strong style="color: var(--ta-blue);">#<?= (int)$r['id_lead'] ?></strong> &bull; <?= htmlspecialchars($r['nama_klien']) ?>
+                        </div>
+                    </div>
+                    <span class="mcard-badge flex-shrink-0" style="background: #EFF6FF; color: var(--ta-navy); border: 1px solid rgba(13, 85, 155, 0.2); font-weight: 700;">
+                        <?= htmlspecialchars($r['no_kontrak'] ?: 'Menunggu SPK') ?>
+                    </span>
+                </div>
+
+                <div class="mcard-badges">
+                    <span class="mcard-badge" style="background: #ECFDF5; color: #047857; border: 1px solid rgba(16, 185, 129, 0.28);">
+                        <i class="bi bi-check-circle-fill"></i> <?= htmlspecialchars($indWinLabel) ?>
+                    </span>
+                    <?php if ($isSvRow): ?>
+                        <span class="mcard-badge" style="background: #ECFDF5; color: #059669; border: 1px solid rgba(16, 185, 129, 0.26);">
+                            <i class="bi bi-check-lg"></i> Site Visit<?= $tglSvRow !== '' ? ' (' . htmlspecialchars($tglSvRow) . ')' : '' ?>
+                        </span>
+                    <?php else: ?>
+                        <span class="mcard-badge" style="background: #F1F5F9; color: #64748B; border: 1px solid rgba(100, 116, 139, 0.2);">
+                            Tanpa Site Visit
+                        </span>
+                    <?php endif; ?>
+                    <?php if ($mp !== null): ?>
+                        <span class="mcard-badge" style="background: <?= $mMeta['bg'] ?>; color: <?= $mMeta['color'] ?>;">
+                            Margin <?= number_format($mp, 1) ?>%
+                        </span>
+                    <?php endif; ?>
+                </div>
+
+                <div class="mcard-grid">
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Nilai Kontrak</div>
+                        <div class="mcard-kv-val"><?= htmlspecialchars(formatRupiah($np)) ?></div>
+                    </div>
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Keuntungan Bersih</div>
+                        <div class="mcard-kv-val" style="color: #059669;"><?= htmlspecialchars(formatRupiah($kb)) ?></div>
+                    </div>
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Staf PIC</div>
+                        <div class="mcard-kv-val"><?= htmlspecialchars($r['nama_pic'] ?? '-') ?></div>
+                    </div>
+                    <div class="mcard-kv">
+                        <div class="mcard-kv-lbl">Lokasi Proyek</div>
+                        <div class="mcard-kv-val" style="font-weight: 600; font-size: 12.5px;"><?= htmlspecialchars($lokasi !== '' ? $lokasi : '-') ?></div>
+                    </div>
+                </div>
+
+                <?php if ($alasanWinTxt !== ''): ?>
+                    <div class="mcard-reason">
+                        <div class="mcard-kv-lbl mb-1">Alasan Kemenangan</div>
+                        <div><?= htmlspecialchars($alasanWinTxt) ?></div>
+                    </div>
+                <?php endif; ?>
+
+                <div class="mcard-actions">
+                    <?php if ($mapsQuery !== ''): ?>
+                        <a href="https://www.google.com/maps/search/?api=1&amp;query=<?= urlencode($mapsQuery) ?>"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="no-row-click text-decoration-none fw-semibold d-inline-flex align-items-center gap-1"
+                           style="font-size: 12.5px; color: var(--ta-orange);">
+                            <i class="bi bi-geo-alt-fill"></i> Buka Google Maps
+                        </a>
+                    <?php else: ?>
+                        <span class="text-muted" style="font-size: 12px;">Tap kartu untuk detail</span>
+                    <?php endif; ?>
+                    <span class="fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12.5px; color: var(--ta-blue);">
+                        Lihat Detail <i class="bi bi-chevron-right"></i>
+                    </span>
+                </div>
+            </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
     </div>
 </main>
 

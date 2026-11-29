@@ -5,22 +5,21 @@
     </div><!-- /.content-area -->
 </div><!-- /.app-shell -->
 
-<!-- Fixed Mobile Bottom App Navigation Bar (5 Menu Utama — Aktif pada <= 900px) -->
+<!-- Fixed Mobile Bottom App Navigation Bar (5 Menu Utama — GoPay QRIS Elevated Center pada <= 900px) -->
 <nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Navigasi Cepat Bawah">
     <a href="/index.php" class="mbn-item <?= !empty($isDashboard) ? 'active' : '' ?>">
         <i class="bi bi-grid-1x2-fill"></i>
         <span>Summary</span>
     </a>
-    <a href="/transaksi_qr/index.php" class="mbn-item <?= !empty($isTransaksi) ? 'active' : '' ?>">
-        <i class="bi bi-qr-code-scan"></i>
-        <span>Scan QR</span>
-        <?php if (!empty($countPending) && (int)$countPending > 0): ?>
-            <span class="mbn-badge"><?= (int)$countPending ?></span>
-        <?php endif; ?>
-    </a>
     <a href="/leads/index.php" class="mbn-item <?= !empty($isLeads) ? 'active' : '' ?>">
         <i class="bi bi-speedometer2"></i>
         <span>Leads</span>
+    </a>
+    <a href="/transaksi_qr/index.php" class="mbn-qris-slot <?= !empty($isTransaksiScanner) ? 'active' : '' ?>" aria-label="Scan QR Material">
+        <span class="mbn-qris-fab" aria-hidden="true">
+            <i class="bi bi-qr-code-scan"></i>
+        </span>
+        <span class="mbn-qris-label">Scan QR</span>
     </a>
     <a href="/barang/index.php" class="mbn-item <?= !empty($isBarang) ? 'active' : '' ?>">
         <i class="bi bi-box-seam-fill"></i>

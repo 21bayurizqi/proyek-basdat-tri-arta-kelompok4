@@ -9,143 +9,6 @@ syncMissingKemasanQr($pdo);
 
 $isApprover = isApproverAdmin();
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_approval'], $_POST['id_keluar'])) {
-    if (!$isApprover) {
-        header('Location: /transaksi_qr/index.php?err=' . urlencode('Akses ditolak: hanya Bapak Ismail Sahid atau Bapak Taufan Kusuma Negara yang berwenang menyetujui / menolak transaksi.'));
-        exit;
-    }
-
-    $idKeluar = trim($_POST['id_keluar']);
-    $aksi     = $_POST['aksi_approval'];
-    $validator = $_SESSION['id_staf'] ?? '';
-
-    if ($idKeluar === '' || !in_array($aksi, ['approve', 'reject'], true) || !isApproverStaffId($validator)) {
-        header('Location: /transaksi_qr/index.php?err=' . urlencode('Permintaan validasi approval tidak valid.'));
-        exit;
-    }
-
-    try {
-        $pdo->beginTransaction();
-
-        // Kunci header barang_keluar agar tidak bisa di-approve dua kali (anti double-deduction)
-        $stmtLock = $pdo->prepare("
-            SELECT id_keluar, status_approval
-            FROM barang_keluar
-            WHERE id_keluar = :id
-            FOR UPDATE
-        ");
-        $stmtLock->execute([':id' => $idKeluar]);
-        $bkRow = $stmtLock->fetch();
-
-        if (!$bkRow) {
-            $pdo->rollBack();
-            header('Location: /transaksi_qr/index.php?err=' . urlencode("Transaksi $idKeluar tidak ditemukan."));
-            exit;
-        }
-
-        if ($bkRow['status_approval'] !== 'Pending Approval') {
-            $pdo->rollBack();
-            header('Location: /transaksi_qr/index.php?err=' . urlencode("Transaksi $idKeluar sudah divalidasi sebelumnya ({$bkRow['status_approval']})."));
-            exit;
-        }
-
-        if ($aksi === 'approve') {
-            $stmtDetails = $pdo->prepare("
-                SELECT id_detail_keluar, kode_qr, qty_keluar
-                FROM detail_keluar
-                WHERE id_keluar = :id
-                ORDER BY id_detail_keluar ASC
-            ");
-            $stmtDetails->execute([':id' => $idKeluar]);
-            $details = $stmtDetails->fetchAll();
-
-            $stmtCheckQr = $pdo->prepare("
-                SELECT k.kode_qr, k.qty_sisa, k.id_material, m.nama_material, m.total_stok, m.satuan
-                FROM kemasan_qr k
-                JOIN material m ON k.id_material = m.id_material
-                WHERE k.kode_qr = :qr
-                FOR UPDATE
-            ");
-            $stmtUpdQr = $pdo->prepare("
-                UPDATE kemasan_qr
-                SET qty_sisa = :sisa,
-                    status_kemasan = :status
-                WHERE kode_qr = :qr
-            ");
-            $stmtUpdMat = $pdo->prepare("
-                UPDATE material
-                SET total_stok = total_stok - :qty
-                WHERE id_material = :id_mat
-            ");
-
-            foreach ($details as $d) {
-                $qty = (int)$d['qty_keluar'];
-                $stmtCheckQr->execute([':qr' => $d['kode_qr']]);
-                $qrRow = $stmtCheckQr->fetch();
-
-                if (!$qrRow) {
-                    $pdo->rollBack();
-                    header('Location: /transaksi_qr/index.php?err=' . urlencode("Approval gagal: kemasan QR {$d['kode_qr']} tidak ditemukan."));
-                    exit;
-                }
-                if ($qty > (int)$qrRow['qty_sisa']) {
-                    $pdo->rollBack();
-                    header('Location: /transaksi_qr/index.php?err=' . urlencode("Approval gagal: sisa kemasan {$d['kode_qr']} ({$qrRow['qty_sisa']} {$qrRow['satuan']}) tidak mencukupi untuk {$qty} {$qrRow['satuan']}."));
-                    exit;
-                }
-                if ($qty > (int)$qrRow['total_stok']) {
-                    $pdo->rollBack();
-                    header('Location: /transaksi_qr/index.php?err=' . urlencode("Approval gagal: total stok {$qrRow['nama_material']} ({$qrRow['total_stok']} {$qrRow['satuan']}) tidak mencukupi."));
-                    exit;
-                }
-
-                $sisaBaru      = (int)$qrRow['qty_sisa'] - $qty;
-                $statusKemasan = $sisaBaru <= 0 ? 'Habis' : 'Sebagian Terpakai';
-
-                $stmtUpdQr->execute([
-                    ':sisa'   => $sisaBaru,
-                    ':status' => $statusKemasan,
-                    ':qr'     => $d['kode_qr'],
-                ]);
-                $stmtUpdMat->execute([
-                    ':qty'    => $qty,
-                    ':id_mat' => $qrRow['id_material'],
-                ]);
-            }
-
-            $upd = $pdo->prepare("
-                UPDATE barang_keluar
-                SET status_approval = 'Approved',
-                    id_staf_validator = :val
-                WHERE id_keluar = :id
-            ");
-            $upd->execute([':val' => $validator, ':id' => $idKeluar]);
-            $pdo->commit();
-
-            header('Location: /transaksi_qr/index.php?msg=' . urlencode("Transaksi $idKeluar disetujui (Approved) & stok gudang telah diperbarui."));
-            exit;
-        } else {
-            $upd = $pdo->prepare("
-                UPDATE barang_keluar
-                SET status_approval = 'Rejected',
-                    id_staf_validator = :val
-                WHERE id_keluar = :id
-            ");
-            $upd->execute([':val' => $validator, ':id' => $idKeluar]);
-            $pdo->commit();
-
-            header('Location: /transaksi_qr/index.php?msg=' . urlencode("Transaksi $idKeluar ditolak (Rejected). Stok gudang tidak berubah."));
-            exit;
-        }
-    } catch (Throwable $e) {
-        if ($pdo->inTransaction()) {
-            $pdo->rollBack();
-        }
-        header('Location: /transaksi_qr/index.php?err=' . urlencode('Gagal memproses validasi approval: ' . $e->getMessage()));
-        exit;
-    }
-}
-
 include __DIR__ . '/../layout/header.php';
 
 // Katalog Material + Lokasi Rak QR dari PostgreSQL untuk lookup cepat hasil scan
@@ -218,31 +81,13 @@ foreach ($qrBatchRows as $qb) {
     ];
 }
 
-// Daftar Transaksi Barang Keluar & Approval
-$transaksiList = $pdo->query("
-    SELECT bk.id_keluar, bk.tgl_keluar, bk.status_approval, bk.tujuan_keperluan,
-           p.no_kontrak, p.nama_proyek,
-           sp.nama AS nama_pemohon,
-           sv.nama AS nama_validator,
-           COALESCE(SUM(dk.qty_keluar), 0) AS total_qty,
-           COUNT(dk.id_detail_keluar) AS jumlah_item_qr
-    FROM barang_keluar bk
-    JOIN proyek p ON bk.id_proyek = p.id_proyek
-    JOIN staf sp ON bk.id_staf_pemohon = sp.id_staf
-    LEFT JOIN staf sv ON bk.id_staf_validator = sv.id_staf
-    LEFT JOIN detail_keluar dk ON bk.id_keluar = dk.id_keluar
-    GROUP BY bk.id_keluar, bk.tgl_keluar, bk.status_approval, bk.tujuan_keperluan,
-             p.no_kontrak, p.nama_proyek, sp.nama, sv.nama
-    ORDER BY bk.tgl_keluar DESC, bk.id_keluar DESC
-")->fetchAll();
-
 $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     ? '/assets/logo-tri-arta.png'
     : (file_exists(__DIR__ . '/../assets/logo-tri-arta.jpg') ? '/assets/logo-tri-arta.jpg' : '');
 ?>
 
 <style>
-    /* Area Aksi Scanner QR Modern (Simetris, Tanpa Kotak Putus-Putus) */
+    /* Area Aksi Scanner QR Desktop (> 900px — Tetap Presisi & Simetris) */
     .scanner-stage-card {
         border-radius: 20px;
         padding: 1.55rem 1.7rem;
@@ -350,7 +195,7 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     }
 
     /* ============================================================
-       POP-UP MODAL KAMERA SCANNER (#cameraScannerModal)
+       POP-UP MODAL KAMERA SCANNER DESKTOP (#cameraScannerModal)
        ============================================================ */
     .cam-modal-content {
         border-radius: 22px !important;
@@ -398,6 +243,301 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
         border: 1px solid rgba(13, 85, 155, 0.16);
         border-radius: 999px;
         padding: 6px 14px;
+    }
+
+    /* ============================================================
+       FULL-SCREEN GOPAY/QRIS MOBILE CAMERA SCANNER (<= 900px)
+       ============================================================ */
+    .mobile-qris-scanner {
+        display: none;
+    }
+    @media (max-width: 900px) {
+        /* Sembunyikan chrome standar pada halaman scanner mobile agar full-screen 100dvh */
+        #mobileTopAppBar,
+        #mobileBottomNav,
+        .scanner-desktop-header,
+        .scanner-desktop-main,
+        .content-area > footer {
+            display: none !important;
+        }
+        .content-area {
+            padding-bottom: 0 !important;
+            background: #051120 !important;
+        }
+        .modal-backdrop {
+            z-index: 1065 !important;
+        }
+        .modal {
+            z-index: 1070 !important;
+        }
+
+        .mobile-qris-scanner {
+            display: flex;
+            flex-direction: column;
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100vh;
+            height: 100dvh;
+            z-index: 1050;
+            background: #051120;
+            overflow: hidden;
+            color: #FFFFFF;
+        }
+        .qris-video-layer {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #0C2542 0%, #040E1B 100%);
+        }
+        #qr-reader-mobile-full {
+            width: 100% !important;
+            height: 100% !important;
+            border: none !important;
+        }
+        #qr-reader-mobile-full video {
+            width: 100% !important;
+            height: 100% !important;
+            object-fit: cover !important;
+            display: block;
+        }
+        /* Sembunyikan elemen shaded default bawaan html5-qrcode agar pakai bingkai QRIS kustom kita */
+        #qr-reader-mobile-full #qr-shaded-region {
+            display: none !important;
+        }
+
+        /* Top Bar Mengambang (Safe-Area Notch) */
+        .qris-top-bar {
+            position: relative;
+            z-index: 6;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding-top: calc(14px + env(safe-area-inset-top));
+            padding-bottom: 12px;
+            padding-left: calc(16px + env(safe-area-inset-left));
+            padding-right: calc(16px + env(safe-area-inset-right));
+            background: linear-gradient(180deg, rgba(4, 14, 27, 0.78) 0%, rgba(4, 14, 27, 0) 100%);
+        }
+        .qris-round-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(6, 22, 42, 0.62);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #FFFFFF;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background-color 0.15s ease, transform 0.12s ease;
+        }
+        .qris-round-btn:active {
+            transform: scale(0.94);
+        }
+        .qris-round-btn.torch-on {
+            background: #F38218;
+            border-color: #FDBA74;
+            color: #FFFFFF;
+            box-shadow: 0 0 16px rgba(243, 130, 24, 0.55);
+        }
+        .qris-top-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 14px;
+            border-radius: 999px;
+            background: rgba(6, 22, 42, 0.58);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            font-size: 13.5px;
+            font-weight: 700;
+            letter-spacing: 0.01em;
+            color: #FFFFFF;
+            max-width: 64vw;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .qris-top-title img {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            padding: 1px;
+        }
+
+        /* Area Viewfinder Tengah dengan Scrim Gelap & 4 Siku QRIS */
+        .qris-stage-center {
+            position: relative;
+            z-index: 4;
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 20px;
+            pointer-events: none;
+        }
+        .qris-frame-box {
+            position: relative;
+            width: min(70vw, 258px);
+            height: min(70vw, 258px);
+            border-radius: 22px;
+            box-shadow: 0 0 0 9999px rgba(4, 15, 29, 0.62);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            overflow: visible;
+        }
+        .qris-corner {
+            position: absolute;
+            width: 34px;
+            height: 34px;
+            border-color: #FFFFFF;
+            border-style: solid;
+            pointer-events: none;
+        }
+        .qris-corner.tl { top: -3px; left: -3px; border-width: 4px 0 0 4px; border-top-left-radius: 22px; border-color: #38BDF8; }
+        .qris-corner.tr { top: -3px; right: -3px; border-width: 4px 4px 0 0; border-top-right-radius: 22px; border-color: #F38218; }
+        .qris-corner.bl { bottom: -3px; left: -3px; border-width: 0 0 4px 4px; border-bottom-left-radius: 22px; border-color: #F38218; }
+        .qris-corner.br { bottom: -3px; right: -3px; border-width: 0 4px 4px 0; border-bottom-right-radius: 22px; border-color: #38BDF8; }
+
+        .qris-laser-line {
+            position: absolute;
+            left: 14px;
+            right: 14px;
+            height: 2.5px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0) 0%, #38BDF8 30%, #F38218 70%, rgba(243, 130, 24, 0) 100%);
+            box-shadow: 0 0 12px rgba(56, 189, 248, 0.85), 0 0 16px rgba(243, 130, 24, 0.6);
+            animation: qrisLaserSweep 2.2s ease-in-out infinite;
+        }
+        @keyframes qrisLaserSweep {
+            0%   { top: 14px; opacity: 0.35; }
+            15%  { opacity: 1; }
+            50%  { top: calc(100% - 16px); opacity: 1; }
+            85%  { opacity: 1; }
+            100% { top: 14px; opacity: 0.35; }
+        }
+        .qris-hint-pill {
+            margin-top: 18px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(6, 22, 42, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            color: #E2E8F0;
+            font-size: 12.5px;
+            font-weight: 500;
+            text-align: center;
+            max-width: 88vw;
+        }
+
+        /* Overlay Status Kamera Loading / Error di Mobile */
+        .qris-cam-state {
+            position: absolute;
+            inset: 0;
+            z-index: 5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            text-align: center;
+            background: rgba(5, 17, 32, 0.86);
+            color: #F1F5F9;
+        }
+        .qris-cam-state.d-none {
+            display: none !important;
+        }
+
+        /* Floating Toast Feedback Mobile */
+        .qris-toast {
+            position: fixed;
+            left: 50%;
+            top: calc(70px + env(safe-area-inset-top));
+            transform: translateX(-50%);
+            z-index: 1058;
+            padding: 8px 15px;
+            border-radius: 999px;
+            background: rgba(6, 42, 78, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #FFFFFF;
+            font-size: 12.5px;
+            font-weight: 600;
+            max-width: calc(100vw - 28px);
+            text-align: center;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        /* Widget Bawah Mengambang ala GoPay QRIS */
+        .qris-bottom-dock {
+            position: relative;
+            z-index: 6;
+            padding: 14px calc(16px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+            background: linear-gradient(0deg, rgba(4, 14, 27, 0.94) 0%, rgba(4, 14, 27, 0.72) 72%, rgba(4, 14, 27, 0) 100%);
+        }
+        .qris-dock-card {
+            max-width: 440px;
+            margin: 0 auto;
+            background: rgba(15, 35, 62, 0.86);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 20px;
+            padding: 12px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+        }
+        .qris-dock-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+        }
+        .qris-dock-btn {
+            min-height: 48px;
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            background: rgba(255, 255, 255, 0.12);
+            color: #FFFFFF;
+            font-size: 13px;
+            font-weight: 600;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            cursor: pointer;
+            text-decoration: none;
+            transition: background-color 0.15s ease, transform 0.12s ease;
+        }
+        .qris-dock-btn:active {
+            transform: scale(0.97);
+            background: rgba(255, 255, 255, 0.22);
+        }
+        .qris-dock-btn.primary-orange {
+            background: linear-gradient(135deg, #F38218 0%, #D96B0B 100%);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #FFFFFF;
+        }
+        .qris-dock-btn i {
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+    }
+
+    @media (max-width: 340px) {
+        .qris-dock-btn {
+            font-size: 11.5px;
+            padding: 9px 8px;
+            gap: 5px;
+        }
     }
 
     /* ============================================================
@@ -598,12 +738,82 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     }
 </style>
 
-<header class="saas-topbar">
+<!-- =================================================================
+     1. FULL-SCREEN GOPAY/QRIS MOBILE CAMERA VIEW (Aktif pada <= 900px)
+     ================================================================= -->
+<section id="mobileQrisScanner" class="mobile-qris-scanner" aria-label="Full-Screen Kamera Scan QR">
+    <div class="qris-video-layer">
+        <div id="qr-reader-mobile-full"></div>
+    </div>
+
+    <!-- Loading / Error State Overlay -->
+    <div id="qrisCamStateOverlay" class="qris-cam-state">
+        <div class="spinner-border text-light mb-3" role="status" style="width: 2.3rem; height: 2.3rem;"></div>
+        <div class="fw-bold mb-1" style="font-size: 15px;">Mengaktifkan Kamera Belakang...</div>
+        <div style="font-size: 13px; opacity: 0.82; max-width: 300px;">Izinkan akses kamera pada browser untuk memindai label QR material</div>
+    </div>
+
+    <!-- Toast Notifikasi Ringkas -->
+    <div id="qrisMobileToast" class="qris-toast d-none"></div>
+
+    <!-- Top Floating Bar (Safe-Area Notch) -->
+    <div class="qris-top-bar">
+        <button type="button" id="btnQrisClose" class="qris-round-btn" aria-label="Tutup scanner">
+            <i class="bi bi-x-lg"></i>
+        </button>
+        <div class="qris-top-title">
+            <img src="/favicon.png" alt="TA">
+            <span>Tri Arta Scan QR</span>
+        </div>
+        <button type="button" id="btnQrisTorch" class="qris-round-btn" aria-label="Nyalakan / matikan flash kamera">
+            <i class="bi bi-lightning-charge-fill"></i>
+        </button>
+    </div>
+
+    <!-- Center QRIS Square Viewfinder -->
+    <div class="qris-stage-center">
+        <div class="qris-frame-box">
+            <span class="qris-corner tl"></span>
+            <span class="qris-corner tr"></span>
+            <span class="qris-corner bl"></span>
+            <span class="qris-corner br"></span>
+            <span class="qris-laser-line"></span>
+        </div>
+        <div class="qris-hint-pill">Arahkan kamera ke stiker QR material gudang</div>
+    </div>
+
+    <!-- Floating Bottom Action Widget -->
+    <div class="qris-bottom-dock">
+        <div class="qris-dock-card">
+            <div class="qris-dock-grid">
+                <button type="button" id="btnQrisGallery" class="qris-dock-btn">
+                    <i class="bi bi-images"></i>
+                    <span>Scan Galeri</span>
+                </button>
+                <button type="button" id="btnQrisManual" class="qris-dock-btn primary-orange">
+                    <i class="bi bi-keyboard-fill"></i>
+                    <span>Input Manual</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- =================================================================
+     2. TAMPILAN DESKTOP (> 900px — Tri Arta Smart QR Scanner Utuh)
+     ================================================================= -->
+<header class="saas-topbar scanner-desktop-header">
     <div>
         <h1 class="saas-title">Scan &amp; Barang Keluar</h1>
         <div class="text-muted" style="font-size: 14px;">Pindai label QR material melalui kamera atau gambar untuk cek stok cepat, update gudang, &amp; catat barang keluar</div>
     </div>
     <div class="d-flex align-items-center gap-2 flex-wrap">
+        <a href="/transaksi_qr/approval.php" class="btn-toolbar-white">
+            <i class="bi bi-clipboard2-check"></i> Approval Barang Keluar
+            <?php if (!empty($countPending) && (int)$countPending > 0): ?>
+                <span class="badge-pill-red ms-1"><?= (int)$countPending ?></span>
+            <?php endif; ?>
+        </a>
         <a href="/barang/index.php" class="btn-toolbar-white">
             <i class="bi bi-qr-code"></i> Cetak QR Material
         </a>
@@ -613,7 +823,7 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     </div>
 </header>
 
-<main class="p-4">
+<main class="p-4 scanner-desktop-main">
     <?php if (isset($_GET['msg'])): ?>
         <div class="alert alert-success alert-dismissible fade show py-2 mb-3" role="alert">
             <span><?= htmlspecialchars($_GET['msg']) ?></span>
@@ -665,14 +875,10 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
                             <i class="bi bi-image"></i>
                             <span>Scan dari File Gambar</span>
                         </button>
-                        <input type="file" id="qr-input-file" accept="image/*" hidden>
                     </div>
 
                     <!-- Feedback error/proses scan file gambar -->
                     <div id="qrScanFeedback" class="alert py-2 px-3 mt-3 mb-0 d-none w-100" style="max-width: 360px; border-radius: 12px; font-size: 13.5px;"></div>
-
-                    <!-- Container tersembunyi untuk decoding scanFile() -->
-                    <div id="qr-file-decoder" style="display: none;"></div>
                 </div>
             </div>
         </div>
@@ -729,86 +935,56 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
             </div>
         </div>
     </div>
-
-    <!-- Riwayat & Validasi Approval Transaksi Barang Keluar -->
-    <div class="d-flex justify-content-between align-items-center mb-2">
-        <span class="fw-bold" style="color: var(--ta-navy); font-size: 1rem;">Riwayat Transaksi Barang Keluar &amp; Validasi Approval</span>
-        <span class="text-muted" style="font-size: 13.5px;"><?= count($transaksiList) ?> Transaksi</span>
-    </div>
-
-    <div class="dribbble-list">
-        <div class="table-responsive">
-            <table class="dribbble-table">
-                <thead>
-                    <tr style="background: rgba(223, 234, 246, 0.58); border-bottom: 1px solid rgba(13, 85, 155, 0.14); color: var(--text-muted); text-transform: uppercase;">
-                        <th class="py-2 px-3">ID &amp; Tanggal</th>
-                        <th class="py-2 px-3">Proyek Tujuan</th>
-                        <th class="py-2 px-3">Pemohon &amp; Keperluan</th>
-                        <th class="py-2 px-3">Total Scan QR</th>
-                        <th class="py-2 px-3">Status Approval</th>
-                        <th class="py-2 px-3 text-end">Validasi Gudang</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php foreach ($transaksiList as $t):
-                        $isApproved = $t['status_approval'] === 'Approved';
-                        $isPending  = $t['status_approval'] === 'Pending Approval';
-                        $badgeStyle = $isApproved
-                            ? 'background: #ECFDF5; color: #135E38;'
-                            : ($isPending ? 'background: #FFF7ED; color: #F38218;' : 'background: #FEF2F2; color: #DC2626;');
-                    ?>
-                    <tr>
-                        <td>
-                            <div class="col-main-val" style="color: var(--ta-navy);"><?= htmlspecialchars($t['id_keluar']) ?></div>
-                            <div class="col-micro-lbl mb-0"><?= htmlspecialchars($t['tgl_keluar']) ?></div>
-                        </td>
-                        <td>
-                            <div class="col-main-val"><?= htmlspecialchars($t['nama_proyek']) ?></div>
-                            <div class="col-micro-lbl mb-0"><?= htmlspecialchars($t['no_kontrak']) ?></div>
-                        </td>
-                        <td>
-                            <div class="col-main-val"><?= htmlspecialchars($t['nama_pemohon']) ?></div>
-                            <div class="col-micro-lbl mb-0"><?= htmlspecialchars($t['tujuan_keperluan']) ?></div>
-                        </td>
-                        <td>
-                            <span class="badge-pill-soft" style="background: #EFF6FF; color: var(--ta-blue);">
-                                <?= $t['jumlah_item_qr'] ?> QR (<?= $t['total_qty'] ?> unit)
-                            </span>
-                        </td>
-                        <td>
-                            <span class="badge-pill-soft" style="<?= $badgeStyle ?>">
-                                <?= htmlspecialchars($t['status_approval']) ?>
-                            </span>
-                            <?php if ($t['nama_validator']): ?>
-                                <div class="col-micro-lbl mt-1 mb-0">Oleh: <?= htmlspecialchars($t['nama_validator']) ?></div>
-                            <?php endif; ?>
-                        </td>
-                        <td class="text-end">
-                            <?php if ($isPending && $isApprover): ?>
-                                <form method="POST" class="d-inline">
-                                    <input type="hidden" name="id_keluar" value="<?= htmlspecialchars($t['id_keluar']) ?>">
-                                    <button type="submit" name="aksi_approval" value="approve" class="btn btn-sm text-white" style="background: var(--ta-green); font-size: 13px;">
-                                        <i class="bi bi-check-lg"></i> Approve
-                                    </button>
-                                    <button type="submit" name="aksi_approval" value="reject" class="btn btn-sm btn-outline-danger" style="font-size: 13px;">
-                                        Reject
-                                    </button>
-                                </form>
-                            <?php elseif ($isPending): ?>
-                                <span class="badge-pill-soft" style="background: #FFF7ED; color: #F38218;">Menunggu Approval</span>
-                            <?php else: ?>
-                                <span class="col-micro-lbl mb-0">Tervalidasi</span>
-                            <?php endif; ?>
-                        </td>
-                    </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
 </main>
 
-<!-- POP-UP MODAL KAMERA SCANNER LIVE (#cameraScannerModal) -->
+<!-- Shared File Input & Hidden Decoder (Dipakai baik Desktop maupun Mobile Full-Screen QRIS) -->
+<input type="file" id="qr-input-file" accept="image/*" hidden>
+<div id="qr-file-decoder" style="display: none;"></div>
+
+<!-- MODAL INPUT KODE MANUAL MOBILE (#mobileManualQrModal) -->
+<div class="modal fade" id="mobileManualQrModal" tabindex="-1" aria-labelledby="mobileManualQrLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+        <div class="modal-content rounded-4 overflow-hidden">
+            <div class="px-4 pt-3 pb-2 d-flex align-items-center justify-content-between gap-2 border-bottom" style="border-color: rgba(13, 85, 155, 0.14) !important;">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="prod-thumb" style="width: 36px; height: 36px; font-size: 1rem; color: var(--ta-orange); background: #FFF7ED; border-color: rgba(243, 130, 24, 0.3);">
+                        <i class="bi bi-keyboard-fill"></i>
+                    </div>
+                    <div>
+                        <h5 class="mb-0 fw-bold" id="mobileManualQrLabel" style="color: var(--ta-navy); font-size: 1rem;">Input Kode QR Manual</h5>
+                        <div class="col-micro-lbl mb-0">Ketik ID Material (MAT-001) atau Kode QR</div>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body px-4 py-3">
+                <form id="mobileManualQrForm" class="d-flex flex-column gap-2 mb-3">
+                    <input type="text" id="mobileManualQrInput" class="form-control" placeholder="Contoh: MAT-001 atau QR-SEC-..." autocomplete="off" required>
+                    <button type="submit" class="btn-toolbar-primary justify-content-center w-100">
+                        <i class="bi bi-search"></i> Cari Material
+                    </button>
+                </form>
+
+                <div class="col-micro-lbl fw-bold mb-2">Atau pilih cepat material gudang:</div>
+                <div class="d-flex flex-column gap-2" style="max-height: 220px; overflow-y: auto;">
+                    <?php foreach (array_slice(array_reverse($catalogRows), 0, 8) as $item): ?>
+                        <button type="button" class="sim-chip-btn" data-sim-qr="<?= htmlspecialchars($item['id_material']) ?>">
+                            <div class="min-w-0">
+                                <div class="fw-bold text-truncate" style="font-size: 13.5px; color: var(--ta-navy);"><?= htmlspecialchars($item['nama_material']) ?></div>
+                                <div class="col-micro-lbl mb-0"><?= htmlspecialchars($item['id_material']) ?> &bull; <?= htmlspecialchars($item['lokasi_rak'] ?: 'Gudang Utama') ?></div>
+                            </div>
+                            <span class="badge-pill-soft flex-shrink-0" style="background: #EFF6FF; color: var(--ta-blue);">
+                                <?= (int)$item['total_stok'] . ' ' . htmlspecialchars($item['satuan']) ?>
+                            </span>
+                        </button>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- POP-UP MODAL KAMERA SCANNER LIVE DESKTOP (#cameraScannerModal) -->
 <div class="modal fade" id="cameraScannerModal" tabindex="-1" aria-labelledby="cameraScannerModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 520px;">
         <div class="modal-content rounded-4 cam-modal-content">
@@ -844,7 +1020,6 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
                     </div>
                 </div>
 
-                <!-- Badge Status Branded (Menggantikan Powered by ScanApp) -->
                 <div class="text-center">
                     <span class="cam-engine-badge">
                         <i class="bi bi-shield-check" style="color: var(--ta-orange);"></i>
@@ -864,7 +1039,6 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
                 <i class="bi bi-x-lg" style="font-size: 0.85rem;"></i>
             </button>
 
-            <!-- KELAS ATAS: Gambar/Visual Material Dominan -->
             <div class="scan-hero-stage" id="scanHeroStage">
                 <img id="scanHeroPhoto" class="scan-hero-photo d-none" src="" alt="Foto Material">
                 <div class="scan-hero-visual" id="scanHeroFallback">
@@ -882,7 +1056,6 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
                 </span>
             </div>
 
-            <!-- KELAS TENGAH: Nama Besar + Grid 2 Kolom Detail -->
             <div class="scan-detail-body">
                 <div class="scan-brand-eyebrow" id="scanBrandEyebrow">Merek Material</div>
                 <h3 class="scan-product-title" id="scanMaterialName">Sprinkler Rotor</h3>
@@ -911,7 +1084,6 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
                 </div>
             </div>
 
-            <!-- KELAS BAWAH: Full-Width Action Buttons -->
             <div class="scan-action-footer">
                 <?php if ($isApprover): ?>
                     <a href="/barang/index.php" id="scanBtnUpdate" class="btn-scan-navy">
@@ -928,29 +1100,62 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
 
 <script>
 window.addEventListener('DOMContentLoaded', function () {
-    const scanCatalog   = <?= json_encode($scanLookup, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
-    const resultModalEl = document.getElementById('scanResultModal');
-    const camModalEl    = document.getElementById('cameraScannerModal');
-    const btnOpenCam    = document.getElementById('btnOpenCameraModal');
-    const btnScanFile   = document.getElementById('btnScanImageFile');
-    const fileInput     = document.getElementById('qr-input-file');
-    const feedbackBox   = document.getElementById('qrScanFeedback');
-    const camOverlay    = document.getElementById('camOverlayState');
-    const camSubStatus  = document.getElementById('camModalSubStatus');
-    const camSelectWrap = document.getElementById('camSelectWrap');
-    const camSelect     = document.getElementById('camDeviceSelect');
+    const scanCatalog     = <?= json_encode($scanLookup, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+    const resultModalEl   = document.getElementById('scanResultModal');
+    const camModalEl      = document.getElementById('cameraScannerModal');
+    const mobileManEl     = document.getElementById('mobileManualQrModal');
+    const btnOpenCam      = document.getElementById('btnOpenCameraModal');
+    const btnScanFile     = document.getElementById('btnScanImageFile');
+    const fileInput       = document.getElementById('qr-input-file');
+    const feedbackBox     = document.getElementById('qrScanFeedback');
+    const camOverlay      = document.getElementById('camOverlayState');
+    const camSubStatus    = document.getElementById('camModalSubStatus');
+    const camSelectWrap   = document.getElementById('camSelectWrap');
+    const camSelect       = document.getElementById('camDeviceSelect');
+
+    // Elemen Mobile Full-Screen QRIS
+    const qrisOverlay     = document.getElementById('qrisCamStateOverlay');
+    const qrisToast       = document.getElementById('qrisMobileToast');
+    const btnQrisClose    = document.getElementById('btnQrisClose');
+    const btnQrisTorch    = document.getElementById('btnQrisTorch');
+    const btnQrisGallery  = document.getElementById('btnQrisGallery');
+    const btnQrisManual   = document.getElementById('btnQrisManual');
 
     if (!resultModalEl || !camModalEl || typeof bootstrap === 'undefined') return;
 
-    const resultModal = new bootstrap.Modal(resultModalEl);
-    const cameraModal = new bootstrap.Modal(camModalEl);
+    const resultModal     = new bootstrap.Modal(resultModalEl);
+    const cameraModal     = new bootstrap.Modal(camModalEl);
+    const mobileManModal  = mobileManEl ? new bootstrap.Modal(mobileManEl) : null;
 
-    let html5QrCode    = null;
-    let isStopping     = false;
-    let scanLock       = false;
-    let activeCameraId = null;
+    let desktopQrCode     = null;
+    let mobileQrCode      = null;
+    let isStoppingDesktop = false;
+    let isStoppingMobile  = false;
+    let scanLock          = false;
+    let activeCameraId    = null;
+    let torchEnabled      = false;
+    let toastTimer        = null;
+
+    function isMobileScannerMode() {
+        return window.innerWidth <= 900;
+    }
+
+    function showMobileToast(msg, ms) {
+        if (!qrisToast) return;
+        if (toastTimer) clearTimeout(toastTimer);
+        qrisToast.textContent = msg;
+        qrisToast.classList.remove('d-none');
+        toastTimer = setTimeout(function () {
+            qrisToast.classList.add('d-none');
+        }, ms || 2600);
+    }
 
     function showFeedback(type, message) {
+        if (isMobileScannerMode()) {
+            const plain = String(message || '').replace(/<[^>]+>/g, '');
+            showMobileToast(plain, 3200);
+            return;
+        }
         if (!feedbackBox) return;
         feedbackBox.className = 'alert py-2 px-3 mt-3 mb-0 alert-' + type;
         feedbackBox.innerHTML = message;
@@ -1062,18 +1267,20 @@ window.addEventListener('DOMContentLoaded', function () {
         resultModal.show();
     }
 
-    async function stopCameraStream() {
-        if (!html5QrCode || isStopping) return;
-        isStopping = true;
+    // ==============================================================
+    // DESKTOP MODAL CAMERA HANDLERS (> 900px)
+    // ==============================================================
+    async function stopDesktopCamera() {
+        if (!desktopQrCode || isStoppingDesktop) return;
+        isStoppingDesktop = true;
         try {
-            if (html5QrCode.isScanning) {
-                await html5QrCode.stop();
+            if (desktopQrCode.isScanning) {
+                await desktopQrCode.stop();
             }
-            html5QrCode.clear();
+            desktopQrCode.clear();
         } catch (err) {
-            // Abaikan error bila kamera belum sempat aktif
         } finally {
-            isStopping = false;
+            isStoppingDesktop = false;
         }
     }
 
@@ -1107,41 +1314,33 @@ window.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    async function startCameraWithConfig(cameraIdOrConfig) {
+    async function startDesktopCameraWithConfig(cameraIdOrConfig) {
         if (typeof Html5Qrcode === 'undefined') {
-            setCamOverlayError('Library Html5Qrcode belum termuat. Periksa koneksi internet Anda.');
+            setCamOverlayError('Library Html5Qrcode belum termuat.');
             return;
         }
 
-        await stopCameraStream();
-        if (!html5QrCode) {
-            html5QrCode = new Html5Qrcode('qr-reader-popup');
+        await stopDesktopCamera();
+        if (!desktopQrCode) {
+            desktopQrCode = new Html5Qrcode('qr-reader-popup');
         }
 
         scanLock = false;
         setCamOverlayLoading('Menghubungkan ke kamera...');
         if (camSubStatus) camSubStatus.textContent = 'Meminta akses kamera...';
 
-        const qrConfig = {
-            fps: 10,
-            qrbox: { width: 240, height: 240 },
-            aspectRatio: 1.0
-        };
-
         try {
-            await html5QrCode.start(
+            await desktopQrCode.start(
                 cameraIdOrConfig,
-                qrConfig,
+                { fps: 10, qrbox: { width: 240, height: 240 }, aspectRatio: 1.0 },
                 async function onScanSuccess(decodedText) {
                     if (scanLock) return;
                     scanLock = true;
-                    await stopCameraStream();
+                    await stopDesktopCamera();
                     cameraModal.hide();
                     openDetailModal(decodedText);
                 },
-                function onScanFailure() {
-                    // Abaikan frame tanpa QR
-                }
+                function () {}
             );
             if (camOverlay) camOverlay.classList.add('d-none');
             if (camSubStatus) camSubStatus.textContent = 'Kamera aktif — arahkan ke kode QR';
@@ -1151,12 +1350,11 @@ window.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    async function initCameraModal() {
+    async function initDesktopCameraModal() {
         if (typeof Html5Qrcode === 'undefined') {
             setCamOverlayError('Library Html5Qrcode belum termuat.');
             return;
         }
-
         setCamOverlayLoading('Mendeteksi kamera perangkat...');
         try {
             const cameras = await Html5Qrcode.getCameras();
@@ -1167,57 +1365,224 @@ window.addEventListener('DOMContentLoaded', function () {
                     const opt = document.createElement('option');
                     opt.value = cam.id;
                     opt.textContent = cam.label || ('Kamera ' + (idx + 1));
-                    if (/back|rear|environment/i.test(cam.label || '')) {
-                        preferredId = cam.id;
-                    }
+                    if (/back|rear|environment/i.test(cam.label || '')) preferredId = cam.id;
                     camSelect.appendChild(opt);
                 });
                 activeCameraId = preferredId;
                 camSelect.value = preferredId;
                 camSelectWrap.classList.remove('d-none');
-                await startCameraWithConfig(activeCameraId);
+                await startDesktopCameraWithConfig(activeCameraId);
             } else {
                 if (camSelectWrap) camSelectWrap.classList.add('d-none');
-                await startCameraWithConfig({ facingMode: 'environment' });
+                await startDesktopCameraWithConfig({ facingMode: 'environment' });
             }
         } catch (err) {
             if (camSelectWrap) camSelectWrap.classList.add('d-none');
-            await startCameraWithConfig({ facingMode: 'environment' });
+            await startDesktopCameraWithConfig({ facingMode: 'environment' });
         }
     }
 
-    // 1. Tombol Utama "Scan Kamera QR" -> Buka Modal & Start Kamera
+    // ==============================================================
+    // MOBILE FULL-SCREEN GOPAY/QRIS CAMERA HANDLERS (<= 900px)
+    // ==============================================================
+    function setMobileOverlayError(msg) {
+        if (!qrisOverlay) return;
+        qrisOverlay.classList.remove('d-none');
+        qrisOverlay.innerHTML = `
+            <i class="bi bi-camera-video-off mb-2" style="font-size: 2.3rem; color: #F38218;"></i>
+            <div class="fw-bold mb-1" style="font-size: 15.5px;">Kamera Tidak Dapat Diakses</div>
+            <div style="font-size: 13px; opacity: 0.85; max-width: 300px;">${msg}</div>
+            <div class="d-flex gap-2 mt-3 flex-wrap justify-content-center">
+                <button type="button" id="btnRetryMobileCam" class="btn btn-sm btn-outline-light rounded-pill px-3 fw-semibold">
+                    <i class="bi bi-arrow-clockwise me-1"></i> Coba Lagi
+                </button>
+                <button type="button" id="btnFallbackMobileGal" class="btn btn-sm text-white rounded-pill px-3 fw-semibold" style="background: #F38218;">
+                    <i class="bi bi-images me-1"></i> Scan Galeri
+                </button>
+            </div>
+        `;
+        const retryBtn = document.getElementById('btnRetryMobileCam');
+        if (retryBtn) {
+            retryBtn.addEventListener('click', function () {
+                startMobileFullCamera();
+            });
+        }
+        const galBtn = document.getElementById('btnFallbackMobileGal');
+        if (galBtn) {
+            galBtn.addEventListener('click', function () {
+                if (fileInput) fileInput.click();
+            });
+        }
+    }
+
+    async function stopMobileFullCamera() {
+        if (!mobileQrCode || isStoppingMobile) return;
+        isStoppingMobile = true;
+        torchEnabled = false;
+        if (btnQrisTorch) btnQrisTorch.classList.remove('torch-on');
+        try {
+            if (mobileQrCode.isScanning) {
+                await mobileQrCode.stop();
+            }
+            mobileQrCode.clear();
+        } catch (err) {
+        } finally {
+            isStoppingMobile = false;
+        }
+    }
+
+    async function startMobileFullCamera() {
+        if (!isMobileScannerMode()) return;
+        if (typeof Html5Qrcode === 'undefined') {
+            setMobileOverlayError('Library pemindai QR belum termuat.');
+            return;
+        }
+
+        if (qrisOverlay) {
+            qrisOverlay.classList.remove('d-none');
+            qrisOverlay.innerHTML = `
+                <div class="spinner-border text-light mb-3" role="status" style="width: 2.3rem; height: 2.3rem;"></div>
+                <div class="fw-bold mb-1" style="font-size: 15px;">Mengaktifkan Kamera Belakang...</div>
+                <div style="font-size: 13px; opacity: 0.82; max-width: 300px;">Izinkan akses kamera pada browser untuk memindai label QR material</div>
+            `;
+        }
+
+        await stopMobileFullCamera();
+        if (!mobileQrCode) {
+            mobileQrCode = new Html5Qrcode('qr-reader-mobile-full');
+        }
+
+        scanLock = false;
+        const boxEdge = Math.max(180, Math.min(260, Math.floor(window.innerWidth * 0.68)));
+
+        try {
+            await mobileQrCode.start(
+                { facingMode: 'environment' },
+                { fps: 12, qrbox: { width: boxEdge, height: boxEdge } },
+                async function onScanSuccess(decodedText) {
+                    if (scanLock) return;
+                    scanLock = true;
+                    if (navigator.vibrate) {
+                        try { navigator.vibrate(60); } catch (e) {}
+                    }
+                    await stopMobileFullCamera();
+                    openDetailModal(decodedText);
+                },
+                function () {}
+            );
+            if (qrisOverlay) qrisOverlay.classList.add('d-none');
+        } catch (err) {
+            setMobileOverlayError('Izin kamera ditolak atau kamera belakang tidak tersedia. Anda tetap dapat menggunakan Scan Galeri atau Input Manual.');
+        }
+    }
+
+    // Tombol Close (✕) pada Mobile Full-Screen Scanner
+    if (btnQrisClose) {
+        btnQrisClose.addEventListener('click', async function () {
+            await stopMobileFullCamera();
+            try {
+                const ref = document.referrer || '';
+                if (ref && ref.indexOf(window.location.origin) === 0 && ref.indexOf('/transaksi_qr/index.php') === -1) {
+                    window.history.back();
+                    return;
+                }
+            } catch (e) {}
+            window.location.href = '/index.php';
+        });
+    }
+
+    // Tombol Flash / Torch Toggle
+    if (btnQrisTorch) {
+        btnQrisTorch.addEventListener('click', async function () {
+            if (!mobileQrCode || !mobileQrCode.isScanning) {
+                showMobileToast('Kamera belum aktif.');
+                return;
+            }
+            const nextState = !torchEnabled;
+            try {
+                if (typeof mobileQrCode.applyVideoConstraints === 'function') {
+                    await mobileQrCode.applyVideoConstraints({
+                        advanced: [{ torch: nextState }]
+                    });
+                    torchEnabled = nextState;
+                    btnQrisTorch.classList.toggle('torch-on', torchEnabled);
+                    showMobileToast(torchEnabled ? 'Flash dinyalakan' : 'Flash dimatikan', 1500);
+                    return;
+                }
+                const videoEl = document.querySelector('#qr-reader-mobile-full video');
+                const track = videoEl && videoEl.srcObject ? videoEl.srcObject.getVideoTracks()[0] : null;
+                if (track && track.applyConstraints) {
+                    await track.applyConstraints({ advanced: [{ torch: nextState }] });
+                    torchEnabled = nextState;
+                    btnQrisTorch.classList.toggle('torch-on', torchEnabled);
+                    showMobileToast(torchEnabled ? 'Flash dinyalakan' : 'Flash dimatikan', 1500);
+                } else {
+                    showMobileToast('Perangkat ini tidak mendukung kontrol flash di browser.');
+                }
+            } catch (err) {
+                showMobileToast('Flash tidak didukung pada kamera atau browser ini.');
+            }
+        });
+    }
+
+    // Tombol Mobile Galeri & Input Manual
+    if (btnQrisGallery && fileInput) {
+        btnQrisGallery.addEventListener('click', function () {
+            fileInput.click();
+        });
+    }
+    if (btnQrisManual && mobileManModal) {
+        btnQrisManual.addEventListener('click', async function () {
+            await stopMobileFullCamera();
+            mobileManModal.show();
+        });
+    }
+
+    // Resume kamera otomatis saat modal hasil scan / input manual ditutup di mobile
+    resultModalEl.addEventListener('hidden.bs.modal', function () {
+        if (isMobileScannerMode() && (!mobileManEl || !mobileManEl.classList.contains('show'))) {
+            startMobileFullCamera();
+        }
+    });
+    if (mobileManEl) {
+        mobileManEl.addEventListener('hidden.bs.modal', function () {
+            if (isMobileScannerMode() && !resultModalEl.classList.contains('show')) {
+                startMobileFullCamera();
+            }
+        });
+    }
+
+    // ==============================================================
+    // DESKTOP EVENTS & SHARED FILE / MANUAL LOOKUP
+    // ==============================================================
     if (btnOpenCam) {
         btnOpenCam.addEventListener('click', function () {
             hideFeedback();
             cameraModal.show();
         });
     }
-
     camModalEl.addEventListener('shown.bs.modal', function () {
-        initCameraModal();
+        initDesktopCameraModal();
     });
-
-    // Pastikan stream kamera langsung mati total saat modal ditutup
     camModalEl.addEventListener('hidden.bs.modal', function () {
-        stopCameraStream();
+        stopDesktopCamera();
         if (camSubStatus) camSubStatus.textContent = 'Kamera dinonaktifkan';
     });
-
     if (camSelect) {
         camSelect.addEventListener('change', function () {
             activeCameraId = camSelect.value;
-            startCameraWithConfig(activeCameraId);
+            startDesktopCameraWithConfig(activeCameraId);
         });
     }
 
-    // 2. Tombol Sekunder "Scan dari File Gambar" -> Trigger file input & scanFile()
     if (btnScanFile && fileInput) {
         btnScanFile.addEventListener('click', function () {
             hideFeedback();
             fileInput.click();
         });
+    }
 
+    if (fileInput) {
         fileInput.addEventListener('change', async function () {
             const file = fileInput.files && fileInput.files[0];
             if (!file) return;
@@ -1234,12 +1599,15 @@ window.addEventListener('DOMContentLoaded', function () {
                 const decodedText = await fileQrDecoder.scanFile(file, true);
                 hideFeedback();
                 if (camModalEl.classList.contains('show')) {
-                    await stopCameraStream();
+                    await stopDesktopCamera();
                     cameraModal.hide();
+                }
+                if (isMobileScannerMode()) {
+                    await stopMobileFullCamera();
                 }
                 openDetailModal(decodedText);
             } catch (err) {
-                showFeedback('warning', '<i class="bi bi-exclamation-triangle me-1"></i>Kode QR tidak ditemukan pada gambar tersebut. Pastikan gambar QR terlihat jelas dan tidak terpotong.');
+                showFeedback('warning', '<i class="bi bi-exclamation-triangle me-1"></i>Kode QR tidak ditemukan pada gambar tersebut. Pastikan gambar QR terlihat jelas.');
             } finally {
                 try { fileQrDecoder.clear(); } catch (e) {}
                 fileInput.value = '';
@@ -1247,11 +1615,15 @@ window.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // 3. Handler Simulasi & Lookup Manual
+    // Handler Simulasi & Lookup Manual (Desktop + Mobile Modal)
     document.querySelectorAll('[data-sim-qr]').forEach(function (btn) {
         btn.addEventListener('click', function () {
             hideFeedback();
-            openDetailModal(btn.getAttribute('data-sim-qr'));
+            const code = btn.getAttribute('data-sim-qr');
+            if (mobileManEl && mobileManEl.classList.contains('show') && mobileManModal) {
+                mobileManModal.hide();
+            }
+            openDetailModal(code);
         });
     });
 
@@ -1266,6 +1638,47 @@ window.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    const mobManualForm  = document.getElementById('mobileManualQrForm');
+    const mobManualInput = document.getElementById('mobileManualQrInput');
+    if (mobManualForm && mobManualInput) {
+        mobManualForm.addEventListener('submit', function (e) {
+            e.preventDefault();
+            const val = mobManualInput.value.trim();
+            if (val !== '') {
+                if (mobileManModal) mobileManModal.hide();
+                mobManualInput.value = '';
+                openDetailModal(val);
+            }
+        });
+    }
+
+    // Auto-start Full-Screen Kamera jika dibuka pada viewport Mobile/Tablet (<= 900px)
+    if (isMobileScannerMode()) {
+        startMobileFullCamera();
+    }
+
+    // Tangani perubahan ukuran layar (mis. HP lipat dibuka dari 360px ke > 900px)
+    let wasMobile = isMobileScannerMode();
+    window.addEventListener('resize', function () {
+        const nowMobile = isMobileScannerMode();
+        if (nowMobile !== wasMobile) {
+            wasMobile = nowMobile;
+            if (nowMobile) {
+                stopDesktopCamera();
+                if (!resultModalEl.classList.contains('show')) {
+                    startMobileFullCamera();
+                }
+            } else {
+                stopMobileFullCamera();
+            }
+        }
+    });
+
+    window.addEventListener('pagehide', function () {
+        stopDesktopCamera();
+        stopMobileFullCamera();
+    });
 });
 </script>
 
