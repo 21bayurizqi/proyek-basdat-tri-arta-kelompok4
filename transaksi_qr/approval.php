@@ -10,7 +10,7 @@ $isApprover = isApproverAdmin();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['aksi_approval'], $_POST['id_keluar'])) {
     if (!$isApprover) {
-        header('Location: /transaksi_qr/approval.php?err=' . urlencode('Akses ditolak: hanya Bapak Ismail Sahid atau Bapak Taufan Kusuma Negara yang berwenang menyetujui / menolak transaksi.'));
+        header('Location: /transaksi_qr/approval.php?err=' . urlencode('Akses ditolak: hanya akun Approver Admin (Ismail Sahid, Taufan Kusuma Negara, atau Akun Demo) yang berwenang menyetujui / menolak transaksi.'));
         exit;
     }
 

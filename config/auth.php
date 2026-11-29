@@ -16,12 +16,12 @@ function isLoggedIn(): bool
 
 function isApproverStaffId(?string $idStaf): bool
 {
-    return in_array(strtoupper(trim((string)$idStaf)), ['STF-001', 'STF-002'], true);
+    return in_array(strtoupper(trim((string)$idStaf)), ['STF-001', 'STF-002', 'STF-004'], true);
 }
 
 /**
- * RBAC: Hak akses khusus Ismail Sahid (STF-001 / ismail.sahid)
- * dan Taufan Kusuma Negara (STF-002 / taufan.kusuma).
+ * RBAC: Hak akses khusus Approver Admin untuk Ismail Sahid (STF-001 / ismail.sahid),
+ * Taufan Kusuma Negara (STF-002 / taufan.kusuma), dan Akun Demo (STF-004 / demo).
  */
 function isApproverAdmin(): bool
 {
@@ -31,8 +31,8 @@ function isApproverAdmin(): bool
     $idStaf   = strtoupper(trim((string)($_SESSION['id_staf'] ?? '')));
     $username = strtolower(trim((string)($_SESSION['username'] ?? '')));
 
-    return in_array($idStaf, ['STF-001', 'STF-002'], true)
-        || in_array($username, ['ismail.sahid', 'taufan.kusuma'], true);
+    return in_array($idStaf, ['STF-001', 'STF-002', 'STF-004'], true)
+        || in_array($username, ['ismail.sahid', 'taufan.kusuma', 'demo'], true);
 }
 
 function requireApproverAdmin(string $redirectTo = '/barang/index.php'): void
@@ -40,7 +40,7 @@ function requireApproverAdmin(string $redirectTo = '/barang/index.php'): void
     requireAuth();
     if (!isApproverAdmin()) {
         $sep = str_contains($redirectTo, '?') ? '&' : '?';
-        header('Location: ' . $redirectTo . $sep . 'err=' . urlencode('Akses ditolak. Fitur ini hanya tersedia untuk akun Ismail Sahid atau Taufan Kusuma Negara.'));
+        header('Location: ' . $redirectTo . $sep . 'err=' . urlencode('Akses ditolak. Fitur ini hanya tersedia untuk akun Approver Admin (Ismail Sahid, Taufan Kusuma Negara, atau Akun Demo).'));
         exit;
     }
 }

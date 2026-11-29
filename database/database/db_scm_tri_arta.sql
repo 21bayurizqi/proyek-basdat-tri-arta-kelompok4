@@ -149,14 +149,12 @@ INSERT INTO jabatan VALUES
 ('JBT-05', 'Kepala Logistik & Admin QR', 'Admin Gudang'),
 ('JBT-06', 'Site Engineer & QS Lapangan', 'Pelaksana Proyek');
 
--- Password default seluruh akun staf: triarta123 (bcrypt PASSWORD_DEFAULT)
+-- Password default akun staf utama: triarta123 | akun demo (STF-004): 12345 (bcrypt PASSWORD_BCRYPT)
 INSERT INTO staf (id_staf, id_jabatan, nama, kontak, email, username, password_hash) VALUES
 ('STF-001', 'JBT-01', 'Ismail Sahid', '081389800851', 'ismail.sahid@triartakonstruksi.co.id', 'ismail.sahid', '$2y$12$tjSxtPlLZLLE6XIkK/BnOezHF0UhpH8O4r9HcstLbgKtJKWwMskxG'),
 ('STF-002', 'JBT-02', 'Taufan Kusuma Negara', '081389800852', 'taufan.kusuma@triartakonstruksi.co.id', 'taufan.kusuma', '$2y$12$tjSxtPlLZLLE6XIkK/BnOezHF0UhpH8O4r9HcstLbgKtJKWwMskxG'),
 ('STF-003', 'JBT-03', 'Dofa Mairika Perdana Putra', '081389800853', 'dofa.mairika@triartakonstruksi.co.id', 'dofa.mairika', '$2y$12$tjSxtPlLZLLE6XIkK/BnOezHF0UhpH8O4r9HcstLbgKtJKWwMskxG'),
-('STF-004', 'JBT-04', 'Reza Fauzi Indra Utama', '081389800854', 'reza.fauzi@triartakonstruksi.co.id', 'reza.fauzi', '$2y$12$tjSxtPlLZLLE6XIkK/BnOezHF0UhpH8O4r9HcstLbgKtJKWwMskxG'),
-('STF-005', 'JBT-05', 'Dimas Saputra', '081389800855', 'dimas.logistik@triartakonstruksi.co.id', 'dimas.logistik', '$2y$12$tjSxtPlLZLLE6XIkK/BnOezHF0UhpH8O4r9HcstLbgKtJKWwMskxG'),
-('STF-006', 'JBT-06', 'Rizky Pratama', '081389800856', 'rizky.qs@triartakonstruksi.co.id', 'rizky.qs', '$2y$12$tjSxtPlLZLLE6XIkK/BnOezHF0UhpH8O4r9HcstLbgKtJKWwMskxG');
+('STF-004', 'JBT-01', 'Akun Demo', '081389800854', 'demo@triartakonstruksi.co.id', 'demo', '$2y$12$m0rQ0SEK3UV00zklpWOXKORLo3o2tRptUETC.iNjN8uoOkS8Ki66S');
 
 INSERT INTO proyek VALUES
 ('PRJ-2026-001', 'SPK/TAK/2024/06-001', 'Irigasi Lapangan Sepak Bola Stadion Sriwedari', 'Surakarta (Solo), Jawa Tengah', '2024-06-01', '2024-11-30', 'Selesai'),
@@ -199,11 +197,11 @@ INSERT INTO kemasan_qr VALUES
 ('QR-SEC-A2-001', 'MAT-008', 'Section A2 - Rak Selang', 'BATCH-2026-04', 10, 6, '2026-04-06', 'Sebagian Terpakai');
 
 INSERT INTO barang_masuk VALUES
-('IN-2026-001', 'VND-003', 'STF-005', 'SJ/APN/2026/0401', '2026-04-01', 17500000, 'Restock awal sprinkler & selang irigasi'),
-('IN-2026-002', 'VND-004', 'STF-005', 'SJ/MPN/2026/0402', '2026-04-02', 12400000, 'Pengadaan pipa PVC Wavin 2 inch dan fitting'),
-('IN-2026-003', 'VND-002', 'STF-005', 'SJ/SJT/2026/0403', '2026-04-03', 26700000, 'Pengadaan controller Rain Bird & solenoid valve'),
-('IN-2026-004', 'VND-001', 'STF-005', 'SJ/SUPREME/2026/0404', '2026-04-04', 3600000, 'Restock kabel listrik NYYHY 2x1.5mm PT Supreme'),
-('IN-2026-005', 'VND-002', 'STF-005', 'SJ/SJT/2026/0405', '2026-04-05', 1250000, 'Restock junction box waterproof IP65');
+('IN-2026-001', 'VND-003', 'STF-001', 'SJ/APN/2026/0401', '2026-04-01', 17500000, 'Restock awal sprinkler & selang irigasi'),
+('IN-2026-002', 'VND-004', 'STF-001', 'SJ/MPN/2026/0402', '2026-04-02', 12400000, 'Pengadaan pipa PVC Wavin 2 inch dan fitting'),
+('IN-2026-003', 'VND-002', 'STF-001', 'SJ/SJT/2026/0403', '2026-04-03', 26700000, 'Pengadaan controller Rain Bird & solenoid valve'),
+('IN-2026-004', 'VND-001', 'STF-001', 'SJ/SUPREME/2026/0404', '2026-04-04', 3600000, 'Restock kabel listrik NYYHY 2x1.5mm PT Supreme'),
+('IN-2026-005', 'VND-002', 'STF-001', 'SJ/SJT/2026/0405', '2026-04-05', 1250000, 'Restock junction box waterproof IP65');
 
 INSERT INTO detail_masuk VALUES
 ('DIN-2026-001', 'IN-2026-001', 'MAT-001', 'QR-SEC-A1-001', 50, 350000),
@@ -215,11 +213,11 @@ INSERT INTO detail_masuk VALUES
 ('DIN-2026-007', 'IN-2026-005', 'MAT-007', 'QR-SEC-D2-001', 25, 50000);
 
 INSERT INTO barang_keluar VALUES
-('OUT-2026-001', 'PRJ-2026-005', 'STF-006', 'STF-002', '2026-04-10', 'Approved', 'Instalasi Sistem Irigasi Otomatis Plaza Marina Bay PIK 2 (Agung Sedayu Group)'),
-('OUT-2026-002', 'PRJ-2026-001', 'STF-006', 'STF-002', '2026-04-12', 'Approved', 'Pengiriman Fitting Pipa Tambahan Stadion Sriwedari Solo'),
-('OUT-2026-003', 'PRJ-2026-002', 'STF-006', 'STF-002', '2026-04-15', 'Approved', 'Instalasi Jalur Kabel Supreme & Junction Box Lorena Sport Hub'),
-('OUT-2026-004', 'PRJ-2026-005', 'STF-006', 'STF-002', '2026-04-18', 'Approved', 'Pemasangan Jalur Irigasi Tetes Taman Plaza Marina Bay PIK 2'),
-('OUT-2026-005', 'PRJ-2026-004', 'STF-006', NULL, '2026-04-22', 'Pending Approval', 'Permintaan Material Irigasi Lapangan Golf Bogor');
+('OUT-2026-001', 'PRJ-2026-005', 'STF-001', 'STF-002', '2026-04-10', 'Approved', 'Instalasi Sistem Irigasi Otomatis Plaza Marina Bay PIK 2 (Agung Sedayu Group)'),
+('OUT-2026-002', 'PRJ-2026-001', 'STF-001', 'STF-002', '2026-04-12', 'Approved', 'Pengiriman Fitting Pipa Tambahan Stadion Sriwedari Solo'),
+('OUT-2026-003', 'PRJ-2026-002', 'STF-001', 'STF-002', '2026-04-15', 'Approved', 'Instalasi Jalur Kabel Supreme & Junction Box Lorena Sport Hub'),
+('OUT-2026-004', 'PRJ-2026-005', 'STF-001', 'STF-002', '2026-04-18', 'Approved', 'Pemasangan Jalur Irigasi Tetes Taman Plaza Marina Bay PIK 2'),
+('OUT-2026-005', 'PRJ-2026-004', 'STF-001', NULL, '2026-04-22', 'Pending Approval', 'Permintaan Material Irigasi Lapangan Golf Bogor');
 
 INSERT INTO detail_keluar VALUES
 ('DOUT-2026-001', 'OUT-2026-001', 'QR-SEC-A1-001', 24, '2026-04-10 08:30:00', 'Scan keluar 24 unit sprinkler dari Section A1 untuk Marina Bay PIK 2'),
@@ -449,3 +447,49 @@ UPDATE material SET nama_material = 'Fitting Elbow & Socket Rucika 2 Inch' WHERE
 UPDATE material SET nama_material = 'Kabel Listrik NYYHY Supreme 2x1.5mm'  WHERE id_material = 'MAT-006';
 UPDATE material SET nama_material = 'Waterproof Junction Box Schneider'    WHERE id_material = 'MAT-007';
 UPDATE material SET nama_material = 'Selang Tubing LDPE Toro 16mm'         WHERE id_material = 'MAT-008';
+
+-- ============================================================================
+-- 8. MIGRASI AMAN PERAMPINGAN AKUN STAF & PENAMBAHAN AKUN DEMO (STF-004)
+-- ============================================================================
+BEGIN;
+
+UPDATE barang_masuk
+SET id_staf_penerima = 'STF-001'
+WHERE id_staf_penerima IN ('STF-004', 'STF-005', 'STF-006');
+
+UPDATE barang_keluar
+SET id_staf_pemohon = 'STF-001'
+WHERE id_staf_pemohon IN ('STF-004', 'STF-005', 'STF-006');
+
+UPDATE barang_keluar
+SET id_staf_validator = 'STF-001'
+WHERE id_staf_validator IN ('STF-004', 'STF-005', 'STF-006');
+
+UPDATE leads
+SET id_staf_pic = 'STF-001'
+WHERE id_staf_pic IN ('STF-004', 'STF-005', 'STF-006');
+
+DELETE FROM staf
+WHERE id_staf IN ('STF-004', 'STF-005', 'STF-006')
+   OR username IN ('reza.fauzi', 'dimas.logistik', 'rizky.qs');
+
+INSERT INTO staf (id_staf, id_jabatan, nama, kontak, email, username, password_hash)
+SELECT
+    'STF-004',
+    s1.id_jabatan,
+    'Akun Demo',
+    '081389800854',
+    'demo@triartakonstruksi.co.id',
+    'demo',
+    '$2y$12$m0rQ0SEK3UV00zklpWOXKORLo3o2tRptUETC.iNjN8uoOkS8Ki66S'
+FROM staf s1
+WHERE s1.id_staf = 'STF-001'
+ON CONFLICT (id_staf) DO UPDATE
+SET id_jabatan    = EXCLUDED.id_jabatan,
+    nama          = EXCLUDED.nama,
+    kontak        = EXCLUDED.kontak,
+    email         = EXCLUDED.email,
+    username      = EXCLUDED.username,
+    password_hash = EXCLUDED.password_hash;
+
+COMMIT;

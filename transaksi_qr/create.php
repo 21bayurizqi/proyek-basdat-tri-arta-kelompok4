@@ -107,7 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pdo->rollBack();
                 $error = 'Jumlah diambil melebihi total stok material di gudang (' . (int)$qrRow['total_stok'] . ' ' . $qrRow['satuan'] . ').';
             } else {
-                // Auto-Approve jika Staf Pemohon adalah Ismail Sahid (STF-001) atau Taufan Kusuma Negara (STF-002)
+                // Auto-Approve jika Staf Pemohon adalah Ismail Sahid (STF-001), Taufan Kusuma Negara (STF-002), atau Akun Demo (STF-004)
                 $isAutoApprove = isApproverStaffId($id_pemohon);
 
                 // 2. Insert header barang_keluar sesuai constraint chk_approval_validator
@@ -218,7 +218,7 @@ include __DIR__ . '/../layout/header.php';
                         </div>
                         <div>
                             <div class="col-main-val" style="color: var(--ta-navy);">Form Scan &amp; Barang Keluar QR</div>
-                            <div class="col-micro-lbl mb-0">Pemohon Ismail Sahid / Taufan Kusuma otomatis Approved &amp; potong stok; staf lain masuk antrean Pending Approval</div>
+                            <div class="col-micro-lbl mb-0">Pemohon Ismail Sahid / Taufan Kusuma / Akun Demo otomatis Approved &amp; potong stok; staf lain masuk antrean Pending Approval</div>
                         </div>
                     </div>
                     <span class="badge-pill-soft" style="background: rgba(255, 248, 240, 0.92); color: var(--ta-orange); border: 1px solid rgba(243, 130, 24, 0.35);">
