@@ -110,6 +110,8 @@ function syncMissingKemasanQr(PDO $pdo): int
     } catch (Throwable $e) {
         if ($manageTx && $pdo->inTransaction()) {
             $pdo->rollBack();
+        } else {
+            throw $e;
         }
     }
 

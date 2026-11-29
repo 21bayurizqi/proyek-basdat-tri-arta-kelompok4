@@ -739,14 +739,14 @@ function generateNextProyekId(PDO $pdo): string
 {
     $maxNum = (int)$pdo->query("
         SELECT GREATEST(
-            COALESCE(MAX(CAST(SUBSTRING(id_proyek FROM '([0-9]+)$') AS INTEGER)) FILTER (WHERE id_proyek ~ '^PRY-[0-9]+$'), 0),
-            COALESCE(MAX(CAST(SUBSTRING(id_proyek FROM '([0-9]+)$') AS INTEGER)) FILTER (WHERE id_proyek ~ '^PRJ-[0-9]{4}-[0-9]+$' AND no_kontrak NOT LIKE 'SPK/TAK/WIN-%'), 0)
+            COALESCE(MAX(CAST(SUBSTRING(id_proyek FROM '([0-9]+)$') AS BIGINT)) FILTER (WHERE id_proyek ~ '^PRY-[0-9]+$'), 0),
+            COALESCE(MAX(CAST(SUBSTRING(id_proyek FROM '([0-9]+)$') AS BIGINT)) FILTER (WHERE id_proyek ~ '^PRJ-[0-9]{4}-[0-9]+$' AND no_kontrak NOT LIKE 'SPK/TAK/WIN-%'), 0)
         )
         FROM proyek
     ")->fetchColumn();
 
     $nextSeq  = $maxNum + 1;
-    $idProyek = sprintf('PRY-%03d', $nextSeq);
+    $idProyek = substr(sprintf('PRY-%03d', $nextSeq), 0, 15);
 
     $stmtDup = $pdo->prepare("SELECT 1 FROM proyek WHERE id_proyek = :id LIMIT 1");
     while (true) {
@@ -755,7 +755,7 @@ function generateNextProyekId(PDO $pdo): string
             break;
         }
         $nextSeq++;
-        $idProyek = sprintf('PRY-%03d', $nextSeq);
+        $idProyek = substr(sprintf('PRY-%03d', $nextSeq), 0, 15);
     }
 
     return $idProyek;
@@ -831,6 +831,9 @@ function _runLegacyWinContractsMigration(PDO $pdo): void
         } catch (Throwable $e) {
             if ($ownTx && $pdo->inTransaction()) {
                 $pdo->rollBack();
+            } else {
+                // Jangan pernah menelan error di dalam transaksi luar (mencegah PostgreSQL SQLSTATE 25P02)
+                throw $e;
             }
         }
     }
@@ -851,8 +854,11 @@ function syncLeadWinToProyek(
     ?string $namaProyekProspek = null,
     ?string $lokasiProyek = null
 ): ?string {
-    ensureProyekLeadColumn($pdo);
-    migrateLegacyWinContracts($pdo);
+    // Jangan jalankan DDL/migrasi di dalam transaksi aktif (mencegah lock & abort 25P02)
+    if (!$pdo->inTransaction()) {
+        ensureProyekLeadColumn($pdo);
+        migrateLegacyWinContracts($pdo);
+    }
 
     $cleanKlien  = trim($namaKlien);
     $cleanProyek = trim((string)($namaProyekProspek ?? ''));
@@ -879,42 +885,61 @@ function syncLeadWinToProyek(
         ? mb_substr($lokasiFinal, 0, 150, 'UTF-8')
         : substr($lokasiFinal, 0, 150);
 
-    // Cek duplikasi aman berdasarkan id_lead_sumber, nama_proyek, atau nama_klien
+    // Kunci tabel proyek selama transaksi agar generator ID/No Kontrak & cek duplikat 100% aman dari race condition
+    if ($pdo->inTransaction()) {
+        $pdo->exec("LOCK TABLE proyek IN SHARE ROW EXCLUSIVE MODE");
+    }
+
+    // Cek duplikasi aman berdasarkan id_lead_sumber, nama_proyek, atau nama_klien (tanpa parameter berulang)
+    $whereDup  = "id_lead_sumber = :lead_id OR LOWER(TRIM(nama_proyek)) = LOWER(TRIM(:nama))";
+    $paramsDup = [
+        ':lead_id' => $idLead,
+        ':nama'    => $namaProyek,
+    ];
+    if ($cleanKlien !== '') {
+        $whereDup .= " OR LOWER(TRIM(nama_proyek)) = LOWER(TRIM(:klien))";
+        $paramsDup[':klien'] = $cleanKlien;
+    }
+
     $stmtCheck = $pdo->prepare("
         SELECT id_proyek, lokasi, id_lead_sumber
         FROM proyek
-        WHERE id_lead_sumber = :lead_id
-           OR LOWER(TRIM(nama_proyek)) = LOWER(TRIM(:nama))
-           OR (:klien <> '' AND LOWER(TRIM(nama_proyek)) = LOWER(TRIM(:klien)))
+        WHERE $whereDup
         LIMIT 1
     ");
-    $stmtCheck->execute([
-        ':lead_id' => $idLead,
-        ':nama'    => $namaProyek,
-        ':klien'   => $cleanKlien,
-    ]);
+    $stmtCheck->execute($paramsDup);
     $existing = $stmtCheck->fetch();
     if ($existing) {
         $needLocUpd  = ($cleanLokasi !== '' && trim((string)$existing['lokasi']) === 'Lokasi Proyek Klien');
         $needLeadUpd = ($existing['id_lead_sumber'] === null);
-        if ($needLocUpd || $needLeadUpd) {
+        if ($needLocUpd) {
             $upd = $pdo->prepare("
                 UPDATE proyek
-                SET lokasi         = CASE WHEN :upd_loc THEN :lok ELSE lokasi END,
+                SET lokasi         = :lok,
                     id_lead_sumber = COALESCE(id_lead_sumber, :lead_id)
                 WHERE id_proyek = :id
             ");
-            $upd->bindValue(':upd_loc', $needLocUpd, PDO::PARAM_BOOL);
-            $upd->bindValue(':lok', $lokasiFinal);
-            $upd->bindValue(':lead_id', $idLead, PDO::PARAM_INT);
-            $upd->bindValue(':id', $existing['id_proyek']);
-            $upd->execute();
+            $upd->execute([
+                ':lok'     => $lokasiFinal,
+                ':lead_id' => $idLead,
+                ':id'      => $existing['id_proyek'],
+            ]);
+        } elseif ($needLeadUpd) {
+            $upd = $pdo->prepare("
+                UPDATE proyek
+                SET id_lead_sumber = COALESCE(id_lead_sumber, :lead_id)
+                WHERE id_proyek = :id
+            ");
+            $upd->execute([
+                ':lead_id' => $idLead,
+                ':id'      => $existing['id_proyek'],
+            ]);
         }
         return null;
     }
 
-    $idProyek  = generateNextProyekId($pdo);
-    $noKontrak = generateNextProyekContract($pdo);
+    $idProyek  = substr(generateNextProyekId($pdo), 0, 15);
+    $noKontrak = substr(generateNextProyekContract($pdo), 0, 50);
 
     $stmtIns = $pdo->prepare("
         INSERT INTO proyek (id_proyek, no_kontrak, nama_proyek, lokasi, tgl_mulai, tgl_target_selesai, status_proyek, id_lead_sumber)

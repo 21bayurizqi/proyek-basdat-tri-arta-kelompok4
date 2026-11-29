@@ -25,7 +25,8 @@ CREATE TABLE proyek (
     lokasi VARCHAR(150) NOT NULL,
     tgl_mulai DATE NOT NULL,
     tgl_target_selesai DATE NOT NULL CHECK (tgl_target_selesai >= tgl_mulai),
-    status_proyek VARCHAR(25) NOT NULL DEFAULT 'Berjalan' CHECK (status_proyek IN ('Persiapan', 'Berjalan', 'Selesai', 'Ditunda'))
+    status_proyek VARCHAR(25) NOT NULL DEFAULT 'Berjalan' CHECK (status_proyek IN ('Persiapan', 'Berjalan', 'Selesai', 'Ditunda')),
+    id_lead_sumber INT
 );
 
 CREATE TABLE vendor (

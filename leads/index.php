@@ -422,9 +422,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 header('Location: /leads/index.php?err=' . urlencode("Indikator statistik dan alasan lengkap wajib diisi untuk memindahkan lead ke $tahapanBaru."));
                 exit;
             }
-            if ($isClosed && strlen($indikatorFinal) > 120) {
+            if ($isClosed && mb_strlen($indikatorFinal, 'UTF-8') > 120) {
                 header('Location: /leads/index.php?err=' . urlencode('Teks indikator statistik maksimal 120 karakter.'));
                 exit;
+            }
+
+            // Pastikan seluruh kolom proyek & leads siap SEBELUM membuka transaksi (jangan jalankan DDL di dalam beginTransaction)
+            ensureProyekLeadColumn($pdo);
+            if ($tahapanBaru === 'Win') {
+                migrateLegacyWinContracts($pdo);
             }
 
             // Validasi server-side: pindah ke Quotation wajib sudah memiliki nilai_proyek & keuntungan_bersih
