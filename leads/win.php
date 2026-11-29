@@ -280,6 +280,18 @@ include __DIR__ . '/../layout/header.php';
         width: 100% !important;
         padding-right: 34px !important;
     }
+    @media (max-width: 900px) {
+        .win-search-wrap {
+            min-width: 0;
+            max-width: 100%;
+        }
+        .exec-kpi-card {
+            padding: 0.9rem 0.95rem;
+        }
+        .exec-kpi-val {
+            font-size: 1.18rem;
+        }
+    }
     .detail-gmaps-mini {
         width: 100%;
         height: 190px;

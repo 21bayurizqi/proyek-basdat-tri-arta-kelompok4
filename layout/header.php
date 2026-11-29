@@ -53,6 +53,17 @@ $pageTitle = match (true) {
     default           => 'Executive Summary — PT Tri Arta Konstruksi',
 };
 
+$mobilePageHeading = match (true) {
+    $isTransaksi                        => 'Scan & Barang Keluar',
+    $isLeadsAnalytics                   => 'Analitik & Rangkuman CRM',
+    $isLeadsWin                         => 'Proyek Win',
+    $isLeadsLoss                        => 'Proyek Loss',
+    $isLeads                            => 'Pipeline Leads',
+    $isBarang && $activeKategori !== '' => $activeKategori,
+    $isBarang                           => 'All Material',
+    default                             => 'Executive Summary',
+};
+
 $authInitials = 'TA';
 if ($authUser && !empty($authUser['nama'])) {
     $parts = preg_split('/\s+/', trim($authUser['nama']));
@@ -70,15 +81,21 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f294a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title><?= htmlspecialchars($pageTitle) ?></title>
     <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/favicon.png">
+    <link rel="manifest" href="/manifest.json">
     <link href="/assets/vendor/bootstrap.min.css" rel="stylesheet">
     <link href="/assets/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <script>
         (function () {
             try {
-                if (window.innerWidth >= 992 && localStorage.getItem('ta_nav_sidebar_open_v2') === 'true') {
+                if (window.innerWidth > 900 && localStorage.getItem('ta_nav_sidebar_open_v2') === 'true') {
                     document.documentElement.classList.add('nav-sidebar-open', 'nav-sidebar-no-anim');
                 }
             } catch (e) {}
@@ -1022,52 +1039,522 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             color: var(--text-muted);
         }
 
-        @media (max-width: 991px) {
-            :root {
-                --rail-width: 72px;
+        /* =========================================================================
+           MOBILE / FOLDABLE / TABLET NATIVE APP COMPONENTS (Desktop > 900px hidden)
+           ========================================================================= */
+        .mobile-app-bar,
+        .mobile-bottom-nav,
+        .mobile-app-drawer {
+            display: none;
+        }
+
+        @media (max-width: 900px) {
+            *, *::before, *::after {
+                box-sizing: border-box;
             }
-            .icon-rail {
-                width: var(--rail-width);
+            html, body {
+                max-width: 100vw;
+                overflow-x: hidden;
+                -webkit-text-size-adjust: 100%;
             }
-            .nav-sidebar {
-                position: fixed;
-                top: 0;
-                left: var(--rail-width);
-                width: 275px;
-                max-width: calc(100vw - var(--rail-width));
-                height: 100vh;
-                z-index: 1050;
-                border-right: 1px solid var(--border-color);
-                box-shadow: 12px 0 36px rgba(6, 42, 78, 0.22);
-                transform: translateX(-110%);
-                opacity: 0;
-                overflow-y: auto;
-                pointer-events: none;
-                transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+            html.mobile-drawer-open,
+            html.mobile-drawer-open body {
+                overflow: hidden !important;
+                overscroll-behavior: none;
             }
-            .nav-sidebar-inner {
-                width: 100%;
-            }
-            html.nav-sidebar-open .nav-sidebar {
-                width: 275px;
-                transform: translateX(0);
-                opacity: 1;
-                pointer-events: auto;
-            }
+
+            /* Sembunyikan total sidebar kiri desktop pada <= 900px */
+            .icon-rail,
+            .nav-sidebar,
             .nav-sidebar-backdrop {
+                display: none !important;
+            }
+
+            .app-shell {
+                display: block !important;
+                width: 100%;
+                max-width: 100vw;
+                overflow-x: hidden;
+            }
+
+            .content-area,
+            .main-content {
+                margin-left: 0 !important;
+                width: 100% !important;
+                max-width: 100vw !important;
+                min-width: 0 !important;
+                min-height: 100vh;
+                min-height: 100dvh;
+                overflow-x: hidden;
+                padding-left: env(safe-area-inset-left);
+                padding-right: env(safe-area-inset-right);
+                padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+            }
+            .content-area > main {
+                padding: 0.85rem !important;
+                width: 100%;
+                max-width: 100%;
+                min-width: 0;
+            }
+            .content-area > footer {
+                padding: 0.75rem 0.9rem !important;
+                flex-wrap: wrap;
+                gap: 4px;
+                font-size: 0.72rem !important;
+            }
+
+            /* 1. Sticky Mobile Top App Bar */
+            .mobile-app-bar {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                position: sticky;
+                top: 0;
+                z-index: 1040;
+                width: 100%;
+                min-height: calc(56px + env(safe-area-inset-top));
+                padding-top: calc(6px + env(safe-area-inset-top));
+                padding-bottom: 6px;
+                padding-left: calc(12px + env(safe-area-inset-left));
+                padding-right: calc(12px + env(safe-area-inset-right));
+                background: linear-gradient(90deg, rgba(6, 42, 78, 0.96) 0%, rgba(13, 85, 155, 0.96) 100%);
+                backdrop-filter: blur(12px);
+                -webkit-backdrop-filter: blur(12px);
+                border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+                box-shadow: 0 4px 16px rgba(6, 42, 78, 0.18);
+                color: #FFFFFF;
+            }
+            .mobile-app-brand {
+                width: 36px;
+                height: 36px;
+                border-radius: 10px;
+                background: rgba(255, 255, 255, 0.96);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                text-decoration: none;
+                box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+                padding: 3px;
+            }
+            .mobile-app-brand img {
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
                 display: block;
+            }
+            .mobile-app-title {
+                flex: 1 1 auto;
+                min-width: 0;
+                font-size: 1rem;
+                font-weight: 700;
+                color: #FFFFFF;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                letter-spacing: -0.01em;
+                margin: 0;
+            }
+            .mobile-app-menu-btn {
+                width: 42px;
+                height: 42px;
+                min-width: 42px;
+                min-height: 42px;
+                border-radius: 11px;
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                background: rgba(255, 255, 255, 0.12);
+                color: #FFFFFF;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.4rem;
+                padding: 0;
+                flex-shrink: 0;
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .mobile-app-menu-btn:active {
+                background: rgba(243, 130, 24, 0.85);
+                border-color: var(--ta-orange);
+            }
+
+            /* 2. Fixed Bottom App Navigation Bar (5 Tab Utama) */
+            .mobile-bottom-nav {
+                display: grid;
+                grid-template-columns: repeat(5, minmax(0, 1fr));
+                align-items: stretch;
+                position: fixed;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 1045;
+                background: rgba(244, 248, 253, 0.96);
+                backdrop-filter: blur(14px);
+                -webkit-backdrop-filter: blur(14px);
+                border-top: 1px solid rgba(13, 85, 155, 0.18);
+                box-shadow: 0 -6px 24px rgba(6, 42, 78, 0.12);
+                padding-top: 5px;
+                padding-bottom: calc(6px + env(safe-area-inset-bottom));
+                padding-left: max(4px, env(safe-area-inset-left));
+                padding-right: max(4px, env(safe-area-inset-right));
+            }
+            .mbn-item {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 2px;
+                min-width: 0;
+                min-height: 50px;
+                padding: 4px 2px;
+                border: none;
+                background: transparent;
+                color: #475569;
+                text-decoration: none;
+                border-radius: 10px;
+                font-size: 10.5px;
+                font-weight: 600;
+                line-height: 1.15;
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+                transition: color 0.14s ease, background-color 0.14s ease;
+            }
+            .mbn-item i {
+                font-size: 1.2rem;
+                line-height: 1;
+            }
+            .mbn-item span {
+                display: block;
+                max-width: 100%;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .mbn-item.active {
+                color: var(--ta-navy);
+                background: rgba(13, 85, 155, 0.1);
+            }
+            .mbn-item.active i {
+                color: var(--ta-orange);
+            }
+            .mbn-badge {
+                position: absolute;
+                top: 3px;
+                right: calc(50% - 17px);
+                min-width: 16px;
+                height: 16px;
+                padding: 0 4px;
+                border-radius: 999px;
+                background: #DC2626;
+                color: #FFFFFF;
+                font-size: 9.5px;
+                font-weight: 700;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border: 1.5px solid #F4F8FD;
+            }
+
+            /* 3. Full-Screen App Drawer (100dvh) */
+            .mobile-app-drawer {
+                display: flex;
+                flex-direction: column;
                 position: fixed;
                 inset: 0;
-                background: rgba(6, 42, 78, 0.45);
-                backdrop-filter: blur(2px);
-                z-index: 1045;
+                width: 100%;
+                height: 100vh;
+                height: 100dvh;
+                z-index: 1080;
+                background: linear-gradient(180deg, #E2EDF9 0%, #EEF4FB 52%, #F9ECDE 100%);
                 opacity: 0;
+                visibility: hidden;
+                transform: translateY(18px);
                 pointer-events: none;
-                transition: opacity 0.22s ease;
+                transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.2s;
             }
-            html.nav-sidebar-open .nav-sidebar-backdrop {
+            html.mobile-drawer-open .mobile-app-drawer {
                 opacity: 1;
+                visibility: visible;
+                transform: translateY(0);
                 pointer-events: auto;
+            }
+            .mad-header {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 12px;
+                padding-top: calc(12px + env(safe-area-inset-top));
+                padding-bottom: 12px;
+                padding-left: calc(16px + env(safe-area-inset-left));
+                padding-right: calc(16px + env(safe-area-inset-right));
+                background: rgba(255, 255, 255, 0.78);
+                backdrop-filter: blur(10px);
+                border-bottom: 1px solid rgba(13, 85, 155, 0.15);
+                flex-shrink: 0;
+            }
+            .mad-logo {
+                height: 40px;
+                width: auto;
+                max-width: 195px;
+                object-fit: contain;
+            }
+            .mad-close-btn {
+                width: 42px;
+                height: 42px;
+                min-width: 42px;
+                min-height: 42px;
+                border-radius: 12px;
+                border: 1px solid rgba(13, 85, 155, 0.2);
+                background: rgba(255, 255, 255, 0.92);
+                color: var(--ta-navy);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 1.15rem;
+                cursor: pointer;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .mad-body {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+                padding: 14px calc(16px + env(safe-area-inset-right)) 18px calc(16px + env(safe-area-inset-left));
+            }
+            .mad-user-card {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding: 12px 14px;
+                border-radius: 14px;
+                background: rgba(255, 255, 255, 0.85);
+                border: 1px solid rgba(13, 85, 155, 0.16);
+                margin-bottom: 14px;
+            }
+            .mad-section-lbl {
+                font-size: 11.5px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.06em;
+                color: #475569;
+                margin: 14px 4px 6px;
+            }
+            .mad-nav-link {
+                display: flex;
+                align-items: center;
+                gap: 11px;
+                min-height: 44px;
+                padding: 9px 12px;
+                border-radius: 12px;
+                color: var(--ta-navy);
+                text-decoration: none;
+                font-size: 14.5px;
+                font-weight: 600;
+                margin-bottom: 4px;
+                background: rgba(255, 255, 255, 0.62);
+                border: 1px solid rgba(13, 85, 155, 0.1);
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .mad-nav-link.active {
+                background: linear-gradient(135deg, rgba(13, 85, 155, 0.16) 0%, rgba(255, 255, 255, 0.94) 100%);
+                border-color: rgba(13, 85, 155, 0.3);
+                color: var(--ta-blue);
+            }
+            .mad-nav-link .mad-text {
+                flex: 1 1 auto;
+                min-width: 0;
+                overflow-wrap: break-word;
+            }
+            .mad-footer {
+                flex-shrink: 0;
+                padding: 12px calc(16px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+                background: rgba(255, 255, 255, 0.82);
+                border-top: 1px solid rgba(13, 85, 155, 0.14);
+            }
+            .mad-logout-btn {
+                width: 100%;
+                min-height: 44px;
+                border-radius: 12px;
+                background: #FEE2E2;
+                border: 1px solid rgba(220, 38, 38, 0.25);
+                color: #DC2626;
+                font-weight: 700;
+                font-size: 14.5px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
+                text-decoration: none;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            /* 4. Perbaikan Global Tipografi, Header Halaman, Header Kartu & Komponen di <= 900px */
+            h1, h2, h3, h4, h5, p, span, a,
+            .card, .analytics-card, .stat-box-card, .dribbble-list,
+            .scanner-stage-card, .restock-row, .col-main-val, .col-micro-lbl {
+                min-width: 0;
+                overflow-wrap: break-word;
+                word-break: normal;
+            }
+
+            .saas-topbar {
+                padding: 0.85rem 0.95rem !important;
+                flex-direction: column;
+                align-items: stretch !important;
+                gap: 0.65rem;
+            }
+            .saas-topbar > div {
+                width: 100%;
+                min-width: 0;
+                flex-wrap: wrap !important;
+            }
+            .saas-topbar > div:first-child > div:first-child {
+                flex: 1 1 100%;
+                min-width: 0;
+            }
+            .saas-title {
+                font-size: 1.28rem !important;
+                line-height: 1.25;
+            }
+
+            /* Header Kartu & Filter Bar: judul/deskripsi 100% di baris atas, badge & tombol turun rapi */
+            .analytics-card-head,
+            .stat-box-card > .d-flex.justify-content-between,
+            .card > .d-flex.justify-content-between,
+            .crm-analytics-card > .d-flex.justify-content-between {
+                flex-wrap: wrap !important;
+                align-items: flex-start !important;
+                gap: 0.5rem !important;
+            }
+            .analytics-card-head > div:first-child,
+            .crm-analytics-card > .d-flex.justify-content-between > div:first-child {
+                flex: 1 1 100%;
+                min-width: 0;
+            }
+
+            /* Search & Filter Inputs penuh 100% tanpa min-width berlebih */
+            .top-search,
+            .leads-search-group,
+            .leads-top-search,
+            .win-search-wrap,
+            .loss-search-wrap {
+                width: 100% !important;
+                min-width: 0 !important;
+                max-width: 100% !important;
+                flex: 1 1 100% !important;
+            }
+
+            /* Anti Auto-Zoom iOS Safari (16px) & Touch Target Nyaman (>= 42px) */
+            input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+            select,
+            textarea,
+            .form-control,
+            .form-select {
+                font-size: 16px !important;
+                min-height: 42px;
+            }
+            .btn-toolbar-white,
+            .btn-toolbar-primary,
+            .btn-toolbar-orange,
+            .btn-mat-navy,
+            .btn-mat-orange {
+                min-height: 42px;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            button, a {
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            /* Tabel Data Lebar: Scroll Horizontal Halus */
+            .dribbble-list {
+                width: 100%;
+                max-width: 100%;
+                overflow: hidden;
+            }
+            .table-responsive {
+                width: 100%;
+                max-width: 100%;
+                overflow-x: auto !important;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            /* Modal Responsive 100dvh */
+            .modal-dialog {
+                margin: 0.65rem auto !important;
+                max-width: calc(100vw - 1.3rem) !important;
+            }
+            .ta-large-modal .modal-dialog {
+                max-width: calc(100vw - 1rem) !important;
+                margin: 0.5rem auto !important;
+            }
+            .ta-large-modal .modal-content {
+                max-height: calc(100vh - 1rem);
+                max-height: calc(100dvh - 1rem);
+                border-radius: 18px !important;
+            }
+            .ta-lm-header, .ta-lm-body, .ta-lm-footer {
+                padding-left: 1rem !important;
+                padding-right: 1rem !important;
+            }
+            .ta-lm-footer {
+                flex-wrap: wrap;
+                padding-bottom: calc(0.85rem + env(safe-area-inset-bottom)) !important;
+            }
+
+            /* Stat Box Card compact & rapi di mobile */
+            .stat-box-card {
+                padding: 1rem !important;
+            }
+            .stat-col-item {
+                border-right: none !important;
+                padding-right: 0.5rem !important;
+            }
+            .stat-val {
+                font-size: 1.25rem !important;
+            }
+            .restock-row {
+                flex-direction: column;
+                align-items: stretch !important;
+                gap: 0.6rem !important;
+            }
+            .restock-row > div:last-child {
+                margin-left: 0 !important;
+                justify-content: space-between;
+            }
+        }
+
+        /* Layar Ultra-Sempit (Galaxy Z Fold Cover Screen ~280px–340px) */
+        @media (max-width: 340px) {
+            .content-area > main {
+                padding: 0.6rem !important;
+            }
+            .saas-topbar {
+                padding: 0.7rem 0.65rem !important;
+            }
+            .saas-title {
+                font-size: 1.12rem !important;
+            }
+            .mbn-item {
+                font-size: 9.5px;
+                padding: 4px 1px;
+            }
+            .mbn-item i {
+                font-size: 1.1rem;
+            }
+            .btn-toolbar-white,
+            .btn-toolbar-primary,
+            .btn-toolbar-orange {
+                padding: 0.42rem 0.72rem;
+                font-size: 13px;
             }
         }
     </style>
@@ -1258,13 +1745,112 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             </div>
         </div>
     </aside>
+
+    <!-- Full-Screen Mobile App Drawer (100dvh — Aktif pada <= 900px) -->
+    <div id="mobileAppDrawer" class="mobile-app-drawer" role="dialog" aria-modal="true" aria-label="Menu Navigasi Utama" aria-hidden="true">
+        <div class="mad-header">
+            <a href="/index.php" class="d-inline-flex align-items-center text-decoration-none">
+                <?php if ($sidebarLogoSrc !== null): ?>
+                    <img src="<?= htmlspecialchars($sidebarLogoSrc) ?>" alt="PT Tri Arta Konstruksi" class="mad-logo">
+                <?php else: ?>
+                    <span class="fw-bold" style="font-size: 1.1rem; color: var(--ta-navy);">TA <span style="color: var(--ta-orange);">Tri Arta Konstruksi</span></span>
+                <?php endif; ?>
+            </a>
+            <button type="button" class="mad-close-btn" data-mobile-drawer-close="1" aria-label="Tutup menu navigasi">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+
+        <div class="mad-body">
+            <?php if ($authUser): ?>
+                <div class="mad-user-card">
+                    <div class="sidebar-user-avatar" style="width: 42px; height: 42px; font-size: 0.9rem;"><?= htmlspecialchars($authInitials) ?></div>
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="fw-bold text-truncate" style="font-size: 14.5px; color: var(--ta-navy);"><?= htmlspecialchars($authUser['nama']) ?></div>
+                        <div class="text-truncate" style="font-size: 12.5px; color: var(--text-muted);"><?= htmlspecialchars($authUser['nama_jabatan']) ?></div>
+                    </div>
+                    <span class="badge-pill-soft flex-shrink-0" style="background: #EFF6FF; color: var(--ta-blue); font-size: 11px;">
+                        <?= htmlspecialchars($authUser['role_akses']) ?>
+                    </span>
+                </div>
+            <?php endif; ?>
+
+            <div class="mad-section-lbl">Utama</div>
+            <a href="/index.php" class="mad-nav-link <?= $isDashboard ? 'active' : '' ?>">
+                <i class="bi bi-grid-1x2-fill" style="color: var(--ta-navy);"></i>
+                <span class="mad-text">Executive Summary</span>
+            </a>
+            <a href="/transaksi_qr/index.php" class="mad-nav-link <?= $isTransaksi ? 'active' : '' ?>">
+                <i class="bi bi-qr-code-scan" style="color: var(--ta-blue);"></i>
+                <span class="mad-text">Scan &amp; Barang Keluar</span>
+                <?php if ($countPending > 0): ?>
+                    <span class="badge-pill-red"><?= $countPending ?></span>
+                <?php endif; ?>
+            </a>
+
+            <div class="mad-section-lbl">CRM &amp; Sales</div>
+            <a href="/leads/analytics.php" class="mad-nav-link <?= $isLeadsAnalytics ? 'active' : '' ?>">
+                <i class="bi bi-bar-chart-line-fill" style="color: var(--ta-blue);"></i>
+                <span class="mad-text">Analitik &amp; Rangkuman CRM</span>
+            </a>
+            <a href="/leads/index.php" class="mad-nav-link <?= ($isLeadsIndex || $isLeadsCreate) ? 'active' : '' ?>">
+                <i class="bi bi-speedometer2" style="color: var(--ta-orange);"></i>
+                <span class="mad-text">Pipeline Leads</span>
+                <span class="badge-pill-soft" style="background: #FFF7ED; color: var(--ta-orange);"><?= $countLeadsAktif ?></span>
+            </a>
+            <a href="/leads/win.php" class="mad-nav-link <?= $isLeadsWin ? 'active' : '' ?>">
+                <i class="bi bi-trophy-fill" style="color: #059669;"></i>
+                <span class="mad-text">Proyek Win</span>
+                <span class="badge-pill-soft" style="background: #ECFDF5; color: #059669;"><?= $countLeadsWin ?></span>
+            </a>
+            <a href="/leads/loss.php" class="mad-nav-link <?= $isLeadsLoss ? 'active' : '' ?>">
+                <i class="bi bi-x-octagon-fill" style="color: #DC2626;"></i>
+                <span class="mad-text">Proyek Loss</span>
+                <span class="badge-pill-red"><?= $countLeadsLoss ?></span>
+            </a>
+
+            <div class="mad-section-lbl">Inventory &amp; SCM</div>
+            <a href="/barang/index.php" class="mad-nav-link <?= ($isBarang && $activeKategori === '') ? 'active' : '' ?>">
+                <i class="bi bi-box-seam-fill" style="color: var(--ta-navy);"></i>
+                <span class="mad-text">All Material</span>
+                <span class="badge-pill-soft"><?= $countMat ?></span>
+            </a>
+
+            <div class="mad-section-lbl">Material Category</div>
+            <?php foreach ($sidebarKats as $sk):
+                $katName     = (string)$sk['nama_kategori'];
+                $katJml      = (int)$sk['jml_material'];
+                $dot         = !empty($sk['warna_dot']) ? $sk['warna_dot'] : '#0D559B';
+                $isActiveKat = ($activeKategori !== '' && $activeKategori === $katName);
+            ?>
+                <a href="/barang/index.php?kategori=<?= urlencode($katName) ?>" class="mad-nav-link <?= $isActiveKat ? 'active' : '' ?>" style="padding-left: 16px;">
+                    <span style="width: 9px; height: 9px; border-radius: 50%; background: <?= htmlspecialchars($dot) ?>; flex-shrink: 0;"></span>
+                    <span class="mad-text"><?= htmlspecialchars($katName) ?></span>
+                    <span class="badge-pill-soft"><?= $katJml ?></span>
+                </a>
+            <?php endforeach; ?>
+            <button type="button" class="cat-add-trigger mt-2" style="min-height: 42px; font-size: 13.5px;" data-mobile-drawer-close="1" data-bs-toggle="modal" data-bs-target="#addCategoryModal">
+                <i class="bi bi-plus-lg"></i> Tambah Kategori Material
+            </button>
+        </div>
+
+        <?php if ($authUser): ?>
+            <div class="mad-footer">
+                <a href="/logout.php" class="mad-logout-btn">
+                    <i class="bi bi-box-arrow-right"></i> Logout (<?= htmlspecialchars($authUser['nama']) ?>)
+                </a>
+            </div>
+        <?php endif; ?>
+    </div>
+
     <script>
-    // Eksekusi instan tepat setelah sidebar agar tombol toggle & accordion responsif 0ms tanpa menunggu CDN
+    // Eksekusi instan tepat setelah sidebar agar tombol toggle desktop, mobile drawer & accordion responsif 0ms
     (function () {
         const STORAGE_KEY = 'ta_nav_sidebar_open_v2';
         const ACC_KEY     = 'ta_nav_accordion_state_v3';
         const root        = document.documentElement;
         const toggleBtn   = document.getElementById('sidebarToggleBtn');
+        const mobileDraw  = document.getElementById('mobileAppDrawer');
 
         requestAnimationFrame(function () {
             root.classList.remove('nav-sidebar-no-anim');
@@ -1274,12 +1860,15 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             if (toggleBtn) {
                 toggleBtn.setAttribute('aria-expanded', root.classList.contains('nav-sidebar-open') ? 'true' : 'false');
             }
+            if (mobileDraw) {
+                mobileDraw.setAttribute('aria-hidden', root.classList.contains('mobile-drawer-open') ? 'false' : 'true');
+            }
         }
 
         function setSidebarOpen(isOpen, persistDesktop) {
             root.classList.toggle('nav-sidebar-open', isOpen);
             syncAria();
-            if (persistDesktop && window.innerWidth >= 992) {
+            if (persistDesktop && window.innerWidth > 900) {
                 try {
                     localStorage.setItem(STORAGE_KEY, isOpen ? 'true' : 'false');
                 } catch (e) {}
@@ -1287,6 +1876,11 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             setTimeout(function () {
                 window.dispatchEvent(new Event('resize'));
             }, 270);
+        }
+
+        function setMobileDrawerOpen(isOpen) {
+            root.classList.toggle('mobile-drawer-open', isOpen);
+            syncAria();
         }
 
         // Pulihkan state nested accordion dari localStorage secara langsung
@@ -1312,8 +1906,19 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             applyAccordionState(panel, btn, shouldOpen);
         });
 
-        // Event delegation global agar klik tombol sidebar & accordion langsung aktif seketika
+        // Event delegation global agar klik tombol sidebar, mobile drawer & accordion langsung aktif seketika
         document.addEventListener('click', function (e) {
+            if (e.target.closest('[data-mobile-drawer-toggle="1"]')) {
+                e.preventDefault();
+                setMobileDrawerOpen(!root.classList.contains('mobile-drawer-open'));
+                return;
+            }
+
+            if (e.target.closest('[data-mobile-drawer-close="1"]')) {
+                setMobileDrawerOpen(false);
+                return;
+            }
+
             const sbToggle = e.target.closest('#sidebarToggleBtn');
             if (sbToggle) {
                 e.preventDefault();
@@ -1344,8 +1949,19 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
         });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && root.classList.contains('nav-sidebar-open') && window.innerWidth < 992) {
-                setSidebarOpen(false, false);
+            if (e.key === 'Escape') {
+                if (root.classList.contains('mobile-drawer-open')) {
+                    setMobileDrawerOpen(false);
+                } else if (root.classList.contains('nav-sidebar-open') && window.innerWidth <= 900) {
+                    setSidebarOpen(false, false);
+                }
+            }
+        });
+
+        // Tutup mobile drawer otomatis bila layar dibuka lebar ke mode desktop (> 900px) seperti saat unfold tablet/foldable
+        window.addEventListener('resize', function () {
+            if (window.innerWidth > 900 && root.classList.contains('mobile-drawer-open')) {
+                setMobileDrawerOpen(false);
             }
         });
 
@@ -1355,3 +1971,13 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
 
     <!-- 3. Main Content -->
     <div class="content-area">
+        <!-- Sticky Mobile Top App Bar (Aktif pada <= 900px) -->
+        <div id="mobileTopAppBar" class="mobile-app-bar">
+            <a href="/index.php" class="mobile-app-brand" title="PT Tri Arta Konstruksi">
+                <img src="/favicon.png" alt="TA">
+            </a>
+            <div class="mobile-app-title"><?= htmlspecialchars($mobilePageHeading) ?></div>
+            <button type="button" class="mobile-app-menu-btn" data-mobile-drawer-toggle="1" aria-label="Buka menu navigasi" aria-controls="mobileAppDrawer">
+                <i class="bi bi-list"></i>
+            </button>
+        </div>

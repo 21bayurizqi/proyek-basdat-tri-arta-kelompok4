@@ -5,6 +5,33 @@
     </div><!-- /.content-area -->
 </div><!-- /.app-shell -->
 
+<!-- Fixed Mobile Bottom App Navigation Bar (5 Menu Utama — Aktif pada <= 900px) -->
+<nav id="mobileBottomNav" class="mobile-bottom-nav" aria-label="Navigasi Cepat Bawah">
+    <a href="/index.php" class="mbn-item <?= !empty($isDashboard) ? 'active' : '' ?>">
+        <i class="bi bi-grid-1x2-fill"></i>
+        <span>Summary</span>
+    </a>
+    <a href="/transaksi_qr/index.php" class="mbn-item <?= !empty($isTransaksi) ? 'active' : '' ?>">
+        <i class="bi bi-qr-code-scan"></i>
+        <span>Scan QR</span>
+        <?php if (!empty($countPending) && (int)$countPending > 0): ?>
+            <span class="mbn-badge"><?= (int)$countPending ?></span>
+        <?php endif; ?>
+    </a>
+    <a href="/leads/index.php" class="mbn-item <?= !empty($isLeads) ? 'active' : '' ?>">
+        <i class="bi bi-speedometer2"></i>
+        <span>Leads</span>
+    </a>
+    <a href="/barang/index.php" class="mbn-item <?= !empty($isBarang) ? 'active' : '' ?>">
+        <i class="bi bi-box-seam-fill"></i>
+        <span>Material</span>
+    </a>
+    <button type="button" class="mbn-item" data-mobile-drawer-toggle="1" aria-label="Buka semua menu">
+        <i class="bi bi-list"></i>
+        <span>Menu</span>
+    </button>
+</nav>
+
 <!-- Modal Tambah Material Category Dinamis (Global dari Sidebar) -->
 <div class="modal fade" id="addCategoryModal" tabindex="-1" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 420px;">

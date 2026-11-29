@@ -214,6 +214,105 @@ $hasWinLossData  = ($leadsClosed > 0);
         border-color: var(--ta-orange);
         background: linear-gradient(135deg, rgba(255, 241, 224, 0.95) 0%, rgba(235, 243, 252, 0.95) 100%);
     }
+
+    /* Grid Grafik 2x2 Adaptif untuk Mobile, Foldable & Tablet (<= 900px) */
+    @media (max-width: 900px) {
+        .charts-grid-2x2 {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+        }
+        .charts-grid-2x2 > [class*="col-"] {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin-top: 0 !important;
+            min-width: 0 !important;
+        }
+        .charts-grid-2x2 .analytics-card {
+            padding: 0.72rem 0.75rem !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            border-radius: 14px !important;
+        }
+        .charts-grid-2x2 .analytics-card-head {
+            margin-bottom: 0.55rem !important;
+            gap: 0.35rem !important;
+        }
+        .charts-grid-2x2 .analytics-card-title {
+            font-size: 0.8rem !important;
+            line-height: 1.25;
+        }
+        .charts-grid-2x2 .analytics-card-sub {
+            display: none;
+        }
+        .charts-grid-2x2 .badge-pill-soft {
+            font-size: 10px !important;
+            padding: 2px 7px !important;
+        }
+        .charts-grid-2x2 .chart-canvas-wrap {
+            height: 122px !important;
+            min-height: 122px !important;
+            max-height: 122px !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+        }
+        .charts-grid-2x2 .doughnut-center-kpi {
+            top: 41%;
+        }
+        .charts-grid-2x2 .doughnut-center-val {
+            font-size: 1.05rem !important;
+        }
+        .charts-grid-2x2 .doughnut-center-lbl {
+            font-size: 0.54rem !important;
+        }
+        .charts-grid-2x2 .chart-empty-state {
+            padding: 0.5rem !important;
+        }
+        .charts-grid-2x2 .chart-empty-icon {
+            width: 34px;
+            height: 34px;
+            font-size: 0.95rem;
+            margin-bottom: 0.3rem;
+        }
+        .charts-grid-2x2 .chart-empty-title {
+            font-size: 0.74rem;
+            line-height: 1.2;
+        }
+        .charts-grid-2x2 .chart-empty-desc {
+            display: none;
+        }
+        .charts-grid-2x2 .chart-empty-state .btn-toolbar-orange,
+        .charts-grid-2x2 .chart-empty-state .btn-toolbar-primary,
+        .charts-grid-2x2 .chart-empty-state .btn-toolbar-white {
+            min-height: 32px !important;
+            padding: 0.25rem 0.55rem !important;
+            font-size: 10.5px !important;
+            margin-top: 0.4rem !important;
+        }
+    }
+    @media (max-width: 320px) {
+        .charts-grid-2x2 {
+            gap: 8px !important;
+        }
+        .charts-grid-2x2 .analytics-card {
+            padding: 8px !important;
+        }
+        .charts-grid-2x2 .chart-canvas-wrap {
+            height: 115px !important;
+            min-height: 115px !important;
+            max-height: 115px !important;
+        }
+    }
+    @media (max-width: 299px) {
+        .charts-grid-2x2 {
+            grid-template-columns: 1fr !important;
+        }
+    }
 </style>
 
 <header class="saas-topbar">
@@ -255,8 +354,8 @@ $hasWinLossData  = ($leadsClosed > 0);
         </div>
     </div>
 
-    <!-- Grid 4 Grafik Analitik (2x2 di layar besar) -->
-    <div class="row g-4 mb-4">
+    <!-- Grid 4 Grafik Analitik (2x2 di layar besar & 2x2 adaptif di mobile <= 900px) -->
+    <div class="row g-4 mb-4 charts-grid-2x2">
         <!-- CHART 1: Kesehatan Stok Material (Doughnut) -->
         <div class="col-lg-6">
             <div class="analytics-card h-100">
@@ -457,6 +556,8 @@ $hasWinLossData  = ($leadsClosed > 0);
 <script>
 (function () {
     if (typeof Chart === 'undefined') return;
+    const isCompactViewport = window.innerWidth <= 900;
+    const taCharts = [];
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
     Chart.defaults.color = '#6B7280';
 
@@ -472,7 +573,7 @@ $hasWinLossData  = ($leadsClosed > 0);
     // CHART 1: Kesehatan Stok Material (Doughnut Chart)
     const ctxStock = document.getElementById('chartStockHealth');
     if (ctxStock) {
-        new Chart(ctxStock, {
+        taCharts.push(new Chart(ctxStock, {
             type: 'doughnut',
             data: {
                 labels: ['Stok Aman', 'Low Stock (Kritis)'],
@@ -480,7 +581,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                     data: [<?= (int)$safeStockCount ?>, <?= (int)$lowStockCount ?>],
                     backgroundColor: ['#135E38', '#F38218'],
                     hoverBackgroundColor: ['#0D559B', '#DC2626'],
-                    borderWidth: 3,
+                    borderWidth: isCompactViewport ? 2 : 3,
                     borderColor: '#FFFFFF',
                     hoverOffset: 6,
                 }]
@@ -492,7 +593,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { usePointStyle: true, pointStyle: 'circle', padding: 16, font: { size: 12, weight: '500' } }
+                        labels: { usePointStyle: true, pointStyle: 'circle', padding: isCompactViewport ? 6 : 16, boxWidth: isCompactViewport ? 7 : 10, font: { size: isCompactViewport ? 9.5 : 12, weight: '500' } }
                     },
                     tooltip: {
                         ...commonTooltip,
@@ -506,7 +607,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                     }
                 }
             }
-        });
+        }));
     }
 
     // CHART 2: Distribusi Kategori Material (Horizontal Bar Chart)
@@ -516,7 +617,7 @@ $hasWinLossData  = ($leadsClosed > 0);
     const katPalette = ['#062A4E', '#0D559B', '#F38218', '#135E38', '#617275'];
     const ctxCat = document.getElementById('chartCategoryDist');
     if (ctxCat) {
-        new Chart(ctxCat, {
+        taCharts.push(new Chart(ctxCat, {
             type: 'bar',
             data: {
                 labels: katLabels,
@@ -524,8 +625,8 @@ $hasWinLossData  = ($leadsClosed > 0);
                     label: 'Jumlah Item',
                     data: katCounts,
                     backgroundColor: katLabels.map((_, i) => katPalette[i % katPalette.length]),
-                    borderRadius: 8,
-                    barThickness: 24,
+                    borderRadius: 6,
+                    barThickness: isCompactViewport ? 14 : 24,
                 }]
             },
             options: {
@@ -547,24 +648,24 @@ $hasWinLossData  = ($leadsClosed > 0);
                 scales: {
                     x: {
                         beginAtZero: true,
-                        ticks: { stepSize: 1, precision: 0, font: { size: 11 } },
+                        ticks: { stepSize: 1, precision: 0, font: { size: isCompactViewport ? 9.5 : 11 } },
                         grid: { color: '#F1F5F9' },
                         border: { display: false }
                     },
                     y: {
-                        ticks: { font: { size: 12, weight: '500' }, color: '#111827' },
+                        ticks: { font: { size: isCompactViewport ? 9.5 : 12, weight: '500' }, color: '#111827' },
                         grid: { display: false },
                         border: { display: false }
                     }
                 }
             }
-        });
+        }));
     }
 
     // CHART 3: Sales Pipeline & Leads (Vertical Bar Chart — Construct Orange)
     const ctxPipeline = document.getElementById('chartSalesPipeline');
     if (ctxPipeline) {
-        new Chart(ctxPipeline, {
+        taCharts.push(new Chart(ctxPipeline, {
             type: 'bar',
             data: {
                 labels: <?= json_encode($funnelStages) ?>,
@@ -577,8 +678,8 @@ $hasWinLossData  = ($leadsClosed > 0);
                         '#F38218'
                     ],
                     hoverBackgroundColor: '#062A4E',
-                    borderRadius: 8,
-                    maxBarThickness: 46,
+                    borderRadius: 6,
+                    maxBarThickness: isCompactViewport ? 28 : 46,
                 }]
             },
             options: {
@@ -598,24 +699,24 @@ $hasWinLossData  = ($leadsClosed > 0);
                 scales: {
                     y: {
                         beginAtZero: true,
-                        ticks: { stepSize: 1, precision: 0, font: { size: 11 } },
+                        ticks: { stepSize: 1, precision: 0, font: { size: isCompactViewport ? 9.5 : 11 } },
                         grid: { color: '#F1F5F9' },
                         border: { display: false }
                     },
                     x: {
-                        ticks: { font: { size: 12, weight: '500' }, color: '#111827' },
+                        ticks: { font: { size: isCompactViewport ? 9.5 : 12, weight: '500' }, color: '#111827' },
                         grid: { display: false },
                         border: { display: false }
                     }
                 }
             }
-        });
+        }));
     }
 
     // CHART 4: Win/Loss Ratio (Pie Chart)
     const ctxWinLoss = document.getElementById('chartWinLoss');
     if (ctxWinLoss) {
-        new Chart(ctxWinLoss, {
+        taCharts.push(new Chart(ctxWinLoss, {
             type: 'pie',
             data: {
                 labels: ['Proyek Win', 'Proyek Loss'],
@@ -623,7 +724,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                     data: [<?= (int)$leadsWin ?>, <?= (int)$leadsLoss ?>],
                     backgroundColor: ['#135E38', '#EF4444'],
                     hoverBackgroundColor: ['#0D559B', '#DC2626'],
-                    borderWidth: 3,
+                    borderWidth: isCompactViewport ? 2 : 3,
                     borderColor: '#FFFFFF',
                     hoverOffset: 6,
                 }]
@@ -634,7 +735,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { usePointStyle: true, pointStyle: 'circle', padding: 16, font: { size: 12, weight: '500' } }
+                        labels: { usePointStyle: true, pointStyle: 'circle', padding: isCompactViewport ? 6 : 16, boxWidth: isCompactViewport ? 7 : 10, font: { size: isCompactViewport ? 9.5 : 12, weight: '500' } }
                     },
                     tooltip: {
                         ...commonTooltip,
@@ -648,8 +749,23 @@ $hasWinLossData  = ($leadsClosed > 0);
                     }
                 }
             }
+        }));
+    }
+
+    // Respons mulus saat HP lipat dibuka/ditutup atau rotasi layar (tanpa perlu refresh)
+    let resizeRaf = null;
+    function handleChartResize() {
+        if (resizeRaf) cancelAnimationFrame(resizeRaf);
+        resizeRaf = requestAnimationFrame(function () {
+            taCharts.forEach(function (ch) {
+                if (ch && typeof ch.resize === 'function') {
+                    ch.resize();
+                }
+            });
         });
     }
+    window.addEventListener('resize', handleChartResize);
+    window.addEventListener('orientationchange', function () { setTimeout(handleChartResize, 120); });
 })();
 </script>
 

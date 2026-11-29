@@ -332,6 +332,117 @@ $topChannelBadgeText = $topChannelName !== null
         line-height: 1.45;
         margin-bottom: 0;
     }
+
+    /* Grid KPI & Grafik 2 Kolom Adaptif pada Mobile, Foldable & Tablet (<= 900px) */
+    @media (max-width: 900px) {
+        .crm-kpi-grid,
+        .crm-charts-grid-2x2 {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 10px !important;
+            margin-left: 0 !important;
+            margin-right: 0 !important;
+        }
+        .crm-kpi-grid > [class*="col-"],
+        .crm-charts-grid-2x2 > [class*="col-"] {
+            width: 100% !important;
+            max-width: 100% !important;
+            padding: 0 !important;
+            margin-top: 0 !important;
+            min-width: 0 !important;
+        }
+        .crm-kpi-card {
+            padding: 0.85rem 0.85rem !important;
+            border-radius: 14px !important;
+        }
+        .crm-kpi-val {
+            font-size: 1.35rem !important;
+        }
+        .crm-kpi-icon {
+            width: 34px;
+            height: 34px;
+            font-size: 1rem;
+        }
+        .crm-analytics-card {
+            padding: 0.72rem 0.75rem !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+            border-radius: 14px !important;
+        }
+        .crm-card-title {
+            font-size: 0.8rem !important;
+            line-height: 1.25;
+        }
+        .crm-charts-grid-2x2 .crm-card-sub {
+            display: none;
+        }
+        .crm-charts-grid-2x2 .crm-chart-box,
+        .crm-charts-grid-2x2 .crm-chart-box.tall {
+            height: 122px !important;
+            min-height: 122px !important;
+            max-height: 122px !important;
+            margin-top: 0.5rem !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+        }
+        .crm-trend-card .crm-chart-box.tall {
+            height: 155px !important;
+            min-height: 155px !important;
+            max-height: 155px !important;
+            margin-top: 0.65rem !important;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow: hidden !important;
+        }
+        .channel-center-kpi {
+            top: 40%;
+        }
+        .channel-center-kpi > div:first-child {
+            font-size: 1.05rem !important;
+        }
+        .channel-center-kpi > div:last-child {
+            font-size: 9px !important;
+        }
+        .crm-charts-grid-2x2 .crm-empty-state {
+            padding: 0.5rem !important;
+        }
+        .crm-charts-grid-2x2 .crm-empty-icon {
+            width: 34px;
+            height: 34px;
+            font-size: 0.95rem;
+            margin-bottom: 0.3rem;
+        }
+        .crm-charts-grid-2x2 .crm-empty-title {
+            font-size: 0.74rem;
+        }
+        .crm-charts-grid-2x2 .crm-empty-desc {
+            display: none;
+        }
+    }
+    @media (max-width: 320px) {
+        .crm-kpi-grid,
+        .crm-charts-grid-2x2 {
+            gap: 8px !important;
+        }
+        .crm-kpi-card,
+        .crm-analytics-card {
+            padding: 8px !important;
+        }
+        .crm-charts-grid-2x2 .crm-chart-box,
+        .crm-charts-grid-2x2 .crm-chart-box.tall {
+            height: 115px !important;
+            min-height: 115px !important;
+            max-height: 115px !important;
+        }
+    }
+    @media (max-width: 299px) {
+        .crm-kpi-grid,
+        .crm-charts-grid-2x2 {
+            grid-template-columns: 1fr !important;
+        }
+    }
 </style>
 
 <header class="saas-topbar">
@@ -361,7 +472,7 @@ $topChannelBadgeText = $topChannelName !== null
     <?php endif; ?>
 
     <!-- 4 KARTU KPI UTAMA -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 crm-kpi-grid">
         <div class="col-sm-6 col-xl-3">
             <div class="card crm-kpi-card">
                 <div class="d-flex align-items-start justify-content-between gap-2">
@@ -437,7 +548,7 @@ $topChannelBadgeText = $topChannelName !== null
     </div>
 
     <!-- BARIS GRAFIK 1: Sales Funnel Conversion (7 col) + Efektivitas Channel (5 col) -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 crm-charts-grid-2x2">
         <div class="col-lg-7">
             <div class="analytics-card crm-analytics-card">
                 <div class="d-flex align-items-start justify-content-between gap-2">
@@ -495,7 +606,7 @@ $topChannelBadgeText = $topChannelName !== null
     <!-- BARIS GRAFIK 2: Tren Leads Masuk vs Proyek Win Bulanan (Full-Width Multi-Line) -->
     <div class="row g-4 mb-4">
         <div class="col-12">
-            <div class="analytics-card crm-analytics-card">
+            <div class="analytics-card crm-analytics-card crm-trend-card">
                 <div class="d-flex align-items-start justify-content-between flex-wrap gap-2">
                     <div>
                         <h2 class="crm-card-title">Tren Leads Masuk vs Proyek Win Bulanan</h2>
@@ -519,7 +630,7 @@ $topChannelBadgeText = $topChannelName !== null
     </div>
 
     <!-- BARIS GRAFIK 3: Statistik Indikator Kemenangan (Win) & Kekalahan (Loss) Berdampingan -->
-    <div class="row g-4 mb-4">
+    <div class="row g-4 mb-4 crm-charts-grid-2x2">
         <div class="col-lg-6">
             <div class="analytics-card crm-analytics-card">
                 <div class="d-flex align-items-start justify-content-between gap-2">
@@ -572,7 +683,7 @@ $topChannelBadgeText = $topChannelName !== null
     </div>
 
     <!-- BARIS GRAFIK 4: Performa PIC Sales + Efektivitas Sumber Lead (Win vs Loss per Channel) -->
-    <div class="row g-4">
+    <div class="row g-4 crm-charts-grid-2x2">
         <div class="col-lg-6">
             <div class="analytics-card crm-analytics-card">
                 <div class="d-flex align-items-start justify-content-between gap-2">
@@ -630,8 +741,10 @@ $topChannelBadgeText = $topChannelName !== null
 <script>
 (function () {
     if (typeof Chart === 'undefined') return;
+    const isCompactViewport = window.innerWidth <= 900;
+    const crmCharts = [];
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
-    Chart.defaults.font.size = 13;
+    Chart.defaults.font.size = isCompactViewport ? 10 : 13;
     Chart.defaults.color = '#475569';
 
     const commonTooltip = {
@@ -1019,6 +1132,24 @@ $topChannelBadgeText = $topChannelName !== null
             }
         });
     }
+    // Resize seluruh instance Chart.js secara otomatis saat HP lipat dibuka/ditutup atau orientasi berubah
+    function registerAllCanvasResize() {
+        let rafId = null;
+        function triggerResize() {
+            if (rafId) cancelAnimationFrame(rafId);
+            rafId = requestAnimationFrame(function () {
+                document.querySelectorAll('canvas').forEach(function (cv) {
+                    const inst = Chart.getChart(cv);
+                    if (inst && typeof inst.resize === 'function') {
+                        inst.resize();
+                    }
+                });
+            });
+        }
+        window.addEventListener('resize', triggerResize);
+        window.addEventListener('orientationchange', function () { setTimeout(triggerResize, 120); });
+    }
+    registerAllCanvasResize();
 })();
 </script>
 

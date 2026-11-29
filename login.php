@@ -62,9 +62,15 @@ if (file_exists(__DIR__ . '/assets/logo-tri-arta.png')) {
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f294a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <title>Login — PT Tri Arta Konstruksi</title>
     <link rel="icon" type="image/png" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/favicon.png">
+    <link rel="manifest" href="/manifest.json">
     <link href="/assets/vendor/bootstrap.min.css" rel="stylesheet">
     <link href="/assets/vendor/bootstrap-icons.min.css" rel="stylesheet">
     <style>
@@ -82,6 +88,7 @@ if (file_exists(__DIR__ . '/assets/logo-tri-arta.png')) {
         body {
             margin: 0;
             min-height: 100vh;
+            min-height: 100dvh;
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             background:
                 radial-gradient(circle at 86% 16%, rgba(243, 130, 24, 0.22) 0%, rgba(243, 130, 24, 0) 36%),
@@ -90,7 +97,7 @@ if (file_exists(__DIR__ . '/assets/logo-tri-arta.png')) {
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 1.5rem;
+            padding: max(1.25rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1.25rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
             color: var(--text-dark);
             position: relative;
             overflow-x: hidden;
@@ -256,8 +263,30 @@ if (file_exists(__DIR__ . '/assets/logo-tri-arta.png')) {
             padding: 0.7rem 0.95rem;
             margin-bottom: 22px;
         }
+        @media (max-width: 900px) {
+            .modern-input {
+                font-size: 16px;
+                min-height: 46px;
+            }
+            .btn-login-cta {
+                min-height: 46px;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+            .toggle-pw-btn {
+                min-width: 40px;
+                min-height: 40px;
+                touch-action: manipulation;
+                -webkit-tap-highlight-color: transparent;
+            }
+        }
         @media (max-width: 480px) {
-            .login-body { padding: 34px 24px; }
+            .login-body { padding: 30px 22px; }
+            .brand-logo-img { height: 68px; max-width: 100%; }
+        }
+        @media (max-width: 340px) {
+            .login-body { padding: 24px 16px; }
+            .brand-logo-img { height: 56px; }
         }
     </style>
 </head>

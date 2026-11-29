@@ -673,10 +673,25 @@ include __DIR__ . '/../layout/header.php';
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 0;
     }
-    @media (max-width: 991.98px) {
+    @media (max-width: 900px) {
         .pipeline-overview-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
+            gap: 8px;
+        }
+        .overview-tab-item {
+            border-right: none;
+            border: 1px solid rgba(13, 85, 155, 0.1);
+            padding: 0.7rem 0.75rem;
+        }
+        .sv-date-input {
+            font-size: 13px !important;
+            min-height: 32px !important;
+            height: 32px !important;
+        }
+        .btn-search-clear,
+        .btn-edit-active-lead,
+        .sv-cal-btn {
+            min-height: 32px !important;
         }
     }
     .overview-tab-item {
