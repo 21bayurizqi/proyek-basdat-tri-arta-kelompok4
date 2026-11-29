@@ -427,26 +427,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            // Pastikan seluruh kolom proyek & leads siap SEBELUM membuka transaksi (jangan jalankan DDL di dalam beginTransaction)
-            if ($tahapanBaru === 'Win') {
-                ensureProyekLeadColumnVerified($pdo);
-                migrateLegacyWinContracts($pdo);
-            }
-
             // Validasi server-side: pindah ke Quotation wajib sudah memiliki nilai_proyek & keuntungan_bersih
             if (in_array($tahapanBaru, $financeStages, true)) {
                 $stmtFin = $pdo->prepare("SELECT nilai_proyek, keuntungan_bersih FROM leads WHERE id_lead = :id");
                 $stmtFin->execute([':id' => $idLead]);
                 $finRow = $stmtFin->fetch();
+                $stmtFin->closeCursor();
                 if (!$finRow || $finRow['nilai_proyek'] === null || (float)$finRow['nilai_proyek'] <= 0 || $finRow['keuntungan_bersih'] === null) {
                     header('Location: /leads/index.php?err=' . urlencode("Mohon lengkapi Total Nilai Project & Total Keuntungan Bersih terlebih dahulu melalui tombol Edit sebelum memindahkan ke $tahapanBaru."));
                     exit;
                 }
             }
 
+            $winDebugStep = 'init';
             try {
+                // Pastikan seluruh kolom proyek & metadata information_schema siap SEBELUM membuka transaksi
+                $proyekColsMeta = null;
+                if ($tahapanBaru === 'Win') {
+                    $winDebugStep = 'pre_cek_kolom_proyek';
+                    ensureProyekLeadColumnVerified($pdo);
+                    $winDebugStep = 'pre_migrasi_kontrak_lama';
+                    migrateLegacyWinContracts($pdo);
+                    $winDebugStep   = 'pre_baca_schema_proyek';
+                    $proyekColsMeta = getProyekColumnsMeta($pdo);
+                }
+
+                $winDebugStep = 'begin_transaction';
                 $pdo->beginTransaction();
 
+                $winDebugStep = 'update_lead';
                 if ($isClosed) {
                     $upd = $pdo->prepare("
                         UPDATE leads
@@ -486,10 +495,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $idLead,
                         (string)$leadRow['nama_klien'],
                         $leadRow['nama_proyek_prospek'] ?? null,
-                        $leadRow['lokasi_proyek'] ?? null
+                        $leadRow['lokasi_proyek'] ?? null,
+                        $proyekColsMeta,
+                        $winDebugStep
                     );
                 }
 
+                $winDebugStep = 'commit';
                 $pdo->commit();
                 if ($tahapanBaru === 'Win') {
                     $msg = "Prospek #$idLead resmi dipindahkan ke Proyek Win!";
@@ -510,7 +522,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($pdo->inTransaction()) {
                     $pdo->rollBack();
                 }
-                header('Location: /leads/index.php?err=' . urlencode('Gagal memperbarui tahapan lead: ' . $e->getMessage()));
+                $stepInfo = $winDebugStep !== '' ? " [step: {$winDebugStep}]" : '';
+                header('Location: /leads/index.php?err=' . urlencode("Gagal memperbarui tahapan lead{$stepInfo}: " . $e->getMessage()));
                 exit;
             }
         }
