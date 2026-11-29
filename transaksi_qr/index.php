@@ -84,6 +84,26 @@ foreach ($qrBatchRows as $qb) {
 $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     ? '/assets/logo-tri-arta.png'
     : (file_exists(__DIR__ . '/../assets/logo-tri-arta.jpg') ? '/assets/logo-tri-arta.jpg' : '');
+
+// Ringkasan 5 transaksi barang keluar terbaru untuk panel aktivitas desktop (> 900px)
+$recentTransaksi = $pdo->query("
+    SELECT bk.id_keluar, bk.tgl_keluar, bk.status_approval, bk.tujuan_keperluan,
+           p.no_kontrak, p.nama_proyek,
+           sp.nama AS nama_pemohon,
+           COALESCE(SUM(dk.qty_keluar), 0) AS total_qty,
+           COUNT(dk.id_detail_keluar) AS jumlah_item_qr
+    FROM barang_keluar bk
+    JOIN proyek p ON bk.id_proyek = p.id_proyek
+    JOIN staf sp ON bk.id_staf_pemohon = sp.id_staf
+    LEFT JOIN detail_keluar dk ON bk.id_keluar = dk.id_keluar
+    GROUP BY bk.id_keluar, bk.tgl_keluar, bk.status_approval, bk.tujuan_keperluan,
+             p.no_kontrak, p.nama_proyek, sp.nama
+    ORDER BY
+        CASE WHEN bk.status_approval = 'Pending Approval' THEN 0 ELSE 1 END ASC,
+        bk.tgl_keluar DESC,
+        bk.id_keluar DESC
+    LIMIT 5
+")->fetchAll();
 ?>
 
 <style>
@@ -94,16 +114,31 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     }
     .qr-center-stage {
         flex: 1;
+        min-height: 290px;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         text-align: center;
-        padding: 28px 24px;
-        margin-top: 14px;
+        padding: 34px 28px;
+        margin-top: 16px;
         border-radius: 18px;
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.65) 0%, rgba(232, 241, 252, 0.55) 100%);
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.68) 0%, rgba(232, 241, 252, 0.58) 100%);
         border: 1.5px solid rgba(13, 85, 155, 0.16);
+    }
+    .recent-activity-card {
+        border-radius: 20px;
+        overflow: hidden;
+    }
+    .recent-activity-head {
+        padding: 1.05rem 1.45rem;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        flex-wrap: wrap;
+        border-bottom: 1px solid rgba(13, 85, 155, 0.14);
+        background: linear-gradient(90deg, rgba(228, 238, 250, 0.72) 0%, rgba(253, 244, 234, 0.72) 100%);
     }
     .qr-center-icon {
         width: 54px;
@@ -903,7 +938,7 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
                     </button>
                 </form>
 
-                <div class="d-flex flex-column gap-2 flex-grow-1" style="max-height: 265px; overflow-y: auto; padding-right: 4px;">
+                <div class="d-flex flex-column gap-2 flex-grow-1" style="max-height: 290px; overflow-y: auto; padding-right: 4px;">
                     <?php foreach (array_reverse($catalogRows) as $item):
                         $isLow = (int)$item['total_stok'] < (int)$item['batas_minimum'];
                         $simImg = $resolveMaterialImage($item['gambar'] ?? null, $item['foto_data'] ?? null);
@@ -935,6 +970,91 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
             </div>
         </div>
     </div>
+
+    <!-- PANEL RINGKAS AKTIVITAS TERAKHIR KHUSUS DESKTOP (> 900px) -->
+    <section class="dribbble-list recent-activity-card" aria-label="Aktivitas Barang Keluar dan Pemindaian Terakhir">
+        <div class="recent-activity-head">
+            <div class="d-flex align-items-center gap-3">
+                <div class="prod-thumb" style="width: 40px; height: 40px; font-size: 1.08rem; background: rgba(255, 247, 237, 0.92); color: var(--ta-orange); border-color: rgba(243, 130, 24, 0.3);">
+                    <i class="bi bi-clock-history"></i>
+                </div>
+                <div>
+                    <h2 class="mb-0 fw-bold" style="font-size: 1.02rem; color: var(--ta-navy);">Aktivitas Barang Keluar &amp; Pemindaian Terakhir</h2>
+                    <div class="col-micro-lbl mb-0">5 transaksi barang keluar terbaru beserta status persetujuan gudang</div>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <?php if (!empty($countPending) && (int)$countPending > 0): ?>
+                    <span class="badge-pill-red py-1 px-2">
+                        <?= (int)$countPending ?> Pending Approval
+                    </span>
+                <?php endif; ?>
+                <a href="/transaksi_qr/approval.php" class="btn-toolbar-primary" style="font-size: 13px; padding: 0.42rem 0.9rem;">
+                    <i class="bi bi-clipboard2-check"></i> Kelola Approval &rarr;
+                </a>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="dribbble-table">
+                <thead>
+                    <tr style="background: rgba(223, 234, 246, 0.48); border-bottom: 1px solid rgba(13, 85, 155, 0.12); color: var(--text-muted); text-transform: uppercase;">
+                        <th class="py-2 px-3">No. Transaksi &amp; Tanggal</th>
+                        <th class="py-2 px-3">Proyek Tujuan</th>
+                        <th class="py-2 px-3">Pemohon &amp; Keperluan</th>
+                        <th class="py-2 px-3">Jumlah Item</th>
+                        <th class="py-2 px-3">Status Approval</th>
+                        <th class="py-2 px-3 text-end">Tindakan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (count($recentTransaksi) === 0): ?>
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">Belum ada aktivitas barang keluar yang tercatat.</td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($recentTransaksi as $rt):
+                            $rtApproved = $rt['status_approval'] === 'Approved';
+                            $rtPending  = $rt['status_approval'] === 'Pending Approval';
+                            $rtBadge    = $rtApproved
+                                ? 'background: #ECFDF5; color: #135E38;'
+                                : ($rtPending ? 'background: #FFF7ED; color: #F38218;' : 'background: #FEF2F2; color: #DC2626;');
+                        ?>
+                        <tr>
+                            <td style="white-space: nowrap;">
+                                <div class="col-main-val" style="color: var(--ta-navy);"><?= htmlspecialchars($rt['id_keluar']) ?></div>
+                                <div class="col-micro-lbl mb-0"><?= htmlspecialchars($rt['tgl_keluar']) ?></div>
+                            </td>
+                            <td>
+                                <div class="col-main-val"><?= htmlspecialchars($rt['nama_proyek']) ?></div>
+                                <div class="col-micro-lbl mb-0"><?= htmlspecialchars($rt['no_kontrak']) ?></div>
+                            </td>
+                            <td>
+                                <div class="col-main-val"><?= htmlspecialchars($rt['nama_pemohon']) ?></div>
+                                <div class="col-micro-lbl mb-0"><?= htmlspecialchars($rt['tujuan_keperluan']) ?></div>
+                            </td>
+                            <td style="white-space: nowrap;">
+                                <span class="badge-pill-soft" style="background: #EFF6FF; color: var(--ta-blue);">
+                                    <?= (int)$rt['jumlah_item_qr'] ?> QR (<?= (int)$rt['total_qty'] ?> unit)
+                                </span>
+                            </td>
+                            <td style="white-space: nowrap;">
+                                <span class="badge-pill-soft" style="<?= $rtBadge ?>">
+                                    <?= htmlspecialchars($rt['status_approval']) ?>
+                                </span>
+                            </td>
+                            <td class="text-end" style="white-space: nowrap;">
+                                <a href="/transaksi_qr/approval.php<?= $rtPending ? '?status=' . urlencode('Pending Approval') : '' ?>" class="btn-toolbar-white" style="font-size: 12.5px; padding: 0.34rem 0.72rem;">
+                                    <?= $rtPending ? 'Validasi' : 'Lihat Detail' ?> <i class="bi bi-arrow-right"></i>
+                                </a>
+                            </td>
+                        </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </main>
 
 <!-- Shared File Input & Hidden Decoder (Dipakai baik Desktop maupun Mobile Full-Screen QRIS) -->

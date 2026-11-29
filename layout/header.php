@@ -671,6 +671,7 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             background: transparent !important;
         }
         .content-area > main {
+            flex: 1 0 auto;
             background: transparent !important;
         }
         .saas-topbar {
@@ -1250,6 +1251,25 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             }
             .mbn-item.active i {
                 color: var(--ta-orange);
+            }
+            .mbn-badge {
+                position: absolute;
+                top: 3px;
+                right: calc(50% - 17px);
+                min-width: 16px;
+                height: 16px;
+                padding: 0 4px;
+                border-radius: 999px;
+                background: #DC2626;
+                color: #FFFFFF;
+                font-size: 9.5px;
+                font-weight: 700;
+                line-height: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                border: 1.5px solid #F4F8FD;
+                box-shadow: 0 2px 6px rgba(220, 38, 38, 0.35);
             }
             /* Center Elevated QRIS Squircle Button (GoPay Style) */
             .mbn-qris-slot {

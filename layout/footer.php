@@ -25,10 +25,13 @@
         <i class="bi bi-box-seam-fill"></i>
         <span>Material</span>
     </a>
-    <button type="button" class="mbn-item" data-mobile-drawer-toggle="1" aria-label="Buka semua menu">
-        <i class="bi bi-list"></i>
-        <span>Menu</span>
-    </button>
+    <a href="/transaksi_qr/approval.php" class="mbn-item <?= !empty($isTransaksiApproval) ? 'active' : '' ?>">
+        <i class="bi bi-clipboard2-check-fill"></i>
+        <span>Approval</span>
+        <?php if (!empty($countPending) && (int)$countPending > 0): ?>
+            <span class="mbn-badge"><?= (int)$countPending ?></span>
+        <?php endif; ?>
+    </a>
 </nav>
 
 <!-- Modal Tambah Material Category Dinamis (Global dari Sidebar) -->
