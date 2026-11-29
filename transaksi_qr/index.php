@@ -299,12 +299,6 @@ $recentTransaksi = $pdo->query("
             padding-bottom: 0 !important;
             background: #051120 !important;
         }
-        .modal-backdrop {
-            z-index: 1065 !important;
-        }
-        .modal {
-            z-index: 1070 !important;
-        }
 
         .mobile-qris-scanner {
             display: flex;

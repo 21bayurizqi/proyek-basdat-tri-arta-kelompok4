@@ -78,6 +78,13 @@ $leadsClosed = $leadsWin + $leadsLoss;
 $winRatePct  = $leadsClosed > 0 ? (int)round(($leadsWin / $leadsClosed) * 100) : 0;
 $hasPipelineData = ($leadsAktif > 0);
 $hasWinLossData  = ($leadsClosed > 0);
+
+// Sapaan dinamis & tanggal aktual format Indonesia
+$hariMap  = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+$bulanMap = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+$tanggalIndoHariIni = $hariMap[(int)date('w')] . ', ' . date('d') . ' ' . $bulanMap[(int)date('n')] . ' ' . date('Y');
+$greetUserName = trim((string)($authUser['nama'] ?? 'Tim Tri Arta'));
+$greetUserRole = trim((string)($authUser['nama_jabatan'] ?? 'Portal Internal'));
 ?>
 
 <style>
@@ -199,20 +206,159 @@ $hasWinLossData  = ($leadsClosed > 0);
         text-transform: uppercase;
         letter-spacing: 0.04em;
     }
-    .restock-row {
+    /* Compact Executive Greeting & Brand Card */
+    .exec-welcome-banner {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 1rem;
-        padding: 0.75rem 0.95rem;
-        border: 1px solid rgba(243, 130, 24, 0.32);
-        background: linear-gradient(135deg, rgba(255, 246, 236, 0.85) 0%, rgba(241, 246, 253, 0.85) 100%);
-        border-radius: 11px;
+        gap: 12px;
+        padding: 12px 16px;
+        border-radius: 14px;
+        margin-bottom: 1rem;
+        background: linear-gradient(125deg, rgba(240, 246, 253, 0.96) 0%, rgba(254, 246, 238, 0.94) 100%);
+        border: 1px solid rgba(13, 85, 155, 0.16);
+        box-shadow: 0 4px 14px rgba(6, 42, 78, 0.06);
+        box-sizing: border-box;
+    }
+    .exec-welcome-left {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .exec-welcome-title {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: var(--ta-navy);
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .exec-welcome-sub {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: var(--text-muted);
+        margin-top: 2px;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .exec-brand-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 11px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.9);
+        border: 1px solid rgba(13, 85, 155, 0.16);
+        box-shadow: 0 2px 8px rgba(6, 42, 78, 0.05);
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+    .exec-brand-pill img {
+        width: 19px;
+        height: 19px;
+        border-radius: 50%;
+        object-fit: contain;
+        flex-shrink: 0;
+    }
+    .exec-brand-name {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--ta-navy);
+        letter-spacing: -0.01em;
+    }
+    .exec-live-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #ECFDF5;
+        border: 1px solid rgba(16, 185, 129, 0.25);
+        color: #059669;
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+    .exec-live-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #10B981;
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.22);
+        display: inline-block;
+    }
+
+    .restock-row {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        padding: 14px;
+        border: 1px solid rgba(243, 130, 24, 0.3);
+        background: linear-gradient(135deg, rgba(255, 246, 236, 0.88) 0%, rgba(241, 246, 253, 0.88) 100%);
+        border-radius: 14px;
         transition: border-color 0.15s ease, background 0.15s ease;
     }
     .restock-row:hover {
         border-color: var(--ta-orange);
-        background: linear-gradient(135deg, rgba(255, 241, 224, 0.95) 0%, rgba(235, 243, 252, 0.95) 100%);
+        background: linear-gradient(135deg, rgba(255, 241, 224, 0.96) 0%, rgba(235, 243, 252, 0.96) 100%);
+    }
+    .restock-top {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+    .restock-icon-box {
+        width: 42px;
+        height: 42px;
+        min-width: 42px;
+        border-radius: 10px;
+        flex-shrink: 0;
+        align-self: flex-start;
+        object-fit: cover;
+        border: 1px solid rgba(243, 130, 24, 0.32);
+        background: rgba(240, 246, 253, 0.94);
+        color: var(--ta-navy);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+    }
+    .restock-mid {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-shrink: 0;
+    }
+    .restock-cta {
+        flex-shrink: 0;
+    }
+    .restock-cta .btn-restock-upd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 38px;
+        padding: 0 14px;
+        border-radius: 10px;
+        background: var(--ta-navy);
+        color: #FFFFFF;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: background-color 0.15s ease;
+    }
+    .restock-cta .btn-restock-upd:hover {
+        background: var(--ta-blue);
+        color: #FFFFFF;
     }
 
     /* Grid Grafik 2x2 Adaptif untuk Mobile, Foldable & Tablet (<= 900px) */
@@ -302,6 +448,59 @@ $hasWinLossData  = ($leadsClosed > 0);
             font-size: 10.5px !important;
             margin-top: 0.4rem !important;
         }
+        .exec-welcome-banner {
+            padding: 11px 13px;
+            margin-bottom: 10px;
+            gap: 8px;
+        }
+        .exec-welcome-title {
+            font-size: 0.95rem;
+        }
+        .exec-welcome-sub {
+            font-size: 11.5px;
+        }
+        .exec-brand-pill {
+            padding: 5px 8px;
+            gap: 5px;
+        }
+        .exec-brand-name {
+            font-size: 11px;
+        }
+        .restock-row {
+            flex-direction: column;
+            align-items: stretch !important;
+            gap: 10px !important;
+            padding: 14px !important;
+        }
+        .restock-mid {
+            width: 100%;
+            border-top: 1px solid rgba(15, 23, 42, 0.06);
+            padding-top: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .restock-mid .text-end {
+            text-align: left !important;
+        }
+        .restock-cta {
+            width: 100%;
+        }
+        .restock-cta .btn-restock-upd {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 40px;
+            border-radius: 10px;
+            font-size: 13px;
+        }
+    }
+    @media (max-width: 340px) {
+        .exec-welcome-banner {
+            flex-wrap: wrap;
+        }
     }
     @media (max-width: 320px) {
         .charts-grid-2x2 {
@@ -323,21 +522,26 @@ $hasWinLossData  = ($leadsClosed > 0);
     }
 </style>
 
-<header class="saas-topbar">
-    <div>
-        <h1 class="saas-title">Executive Summary</h1>
-        <div class="text-muted" style="font-size: 0.8rem;">Dashboard analitik inventaris gudang (SCM) &amp; performa pipeline proyek (CRM)</div>
-    </div>
-    <div class="d-flex align-items-center gap-2 flex-wrap">
-        <a href="/barang/index.php" class="btn-toolbar-white"><i class="bi bi-box-seam"></i> Warehouse SCM</a>
-        <a href="/leads/index.php" class="btn-toolbar-primary"><i class="bi bi-speedometer2"></i> CRM Leads</a>
-        <a href="/transaksi_qr/index.php" class="btn-toolbar-orange"><i class="bi bi-qr-code-scan"></i> Scan &amp; Barang Keluar</a>
-    </div>
-</header>
-
 <main class="p-4">
+    <!-- Compact Executive Greeting & Brand Banner -->
+    <section class="exec-welcome-banner" aria-label="Sapaan Pengguna dan Identitas Perusahaan">
+        <div class="exec-welcome-left">
+            <h1 class="exec-welcome-title">Halo, <?= htmlspecialchars($greetUserName) ?> 👋</h1>
+            <div class="exec-welcome-sub">
+                <?= htmlspecialchars($greetUserRole) ?> &bull; <?= htmlspecialchars($tanggalIndoHariIni) ?>
+            </div>
+        </div>
+        <div class="exec-brand-pill" title="PT Tri Arta Konstruksi — Status Sistem Aktif">
+            <img src="/favicon.png" alt="PT Tri Arta">
+            <span class="exec-brand-name">PT Tri Arta</span>
+            <span class="exec-live-chip">
+                <span class="exec-live-dot" aria-hidden="true"></span>Live
+            </span>
+        </div>
+    </section>
+
     <!-- Ringkasan KPI Cepat (5 Kolom) -->
-    <div class="stat-box-card mb-4" style="border-radius: 16px; box-shadow: 0 4px 20px rgba(6, 42, 78, 0.04);">
+    <div class="stat-box-card mb-3 mb-lg-4" style="border-radius: 16px; box-shadow: 0 4px 20px rgba(6, 42, 78, 0.04);">
         <div class="row g-3">
             <div class="col-6 col-md stat-col-item">
                 <div class="stat-lbl">Total Material</div>
@@ -514,23 +718,22 @@ $hasWinLossData  = ($leadsClosed > 0);
                 <span>Seluruh material gudang berada di atas batas minimum restock.</span>
             </div>
         <?php else: ?>
-            <div class="d-flex flex-column gap-2">
-                <?php foreach ($restockTop5 as $r): ?>
-                    <div class="restock-row flex-wrap">
-                        <div class="d-flex align-items-center gap-3 min-w-0">
-                            <?php
-                            $rImgSrc = resolveMaterialImageSrc($r['gambar'] ?? null, $r['foto_data'] ?? null, __DIR__);
-                            if ($rImgSrc !== ''):
-                            ?>
-                                <img src="<?= htmlspecialchars($rImgSrc) ?>" alt="<?= htmlspecialchars($r['nama_material']) ?>" style="width: 46px; height: 46px; object-fit: cover; border-radius: 10px; border: 1px solid #E2E8F0; flex-shrink: 0;">
+            <div class="d-flex flex-column" style="gap: 10px;">
+                <?php foreach ($restockTop5 as $r):
+                    $rImgSrc = resolveMaterialImageSrc($r['gambar'] ?? null, $r['foto_data'] ?? null, __DIR__);
+                ?>
+                    <div class="restock-row">
+                        <div class="restock-top">
+                            <?php if ($rImgSrc !== ''): ?>
+                                <img src="<?= htmlspecialchars($rImgSrc) ?>" alt="<?= htmlspecialchars($r['nama_material']) ?>" class="restock-icon-box">
                             <?php else: ?>
-                                <div class="prod-thumb" style="width: 46px; height: 46px; font-size: 1rem; background: rgba(240, 246, 253, 0.9); color: var(--ta-navy); border-color: rgba(243, 130, 24, 0.35);">
+                                <div class="restock-icon-box">
                                     <i class="bi bi-box-seam"></i>
                                 </div>
                             <?php endif; ?>
-                            <div class="min-w-0">
-                                <div class="col-main-val" style="color: var(--ta-navy);"><?= htmlspecialchars($r['nama_material']) ?></div>
-                                <div class="col-micro-lbl mb-0">
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="col-main-val" style="color: var(--ta-navy); line-height: 1.3;"><?= htmlspecialchars($r['nama_material']) ?></div>
+                                <div class="col-micro-lbl mb-0 mt-1">
                                     <strong style="color: var(--ta-blue);"><?= htmlspecialchars($r['id_material']) ?></strong>
                                     &bull; <?= htmlspecialchars($r['kategori']) ?>
                                     <?= !empty($r['merek']) ? ' &bull; ' . htmlspecialchars($r['merek']) : '' ?>
@@ -538,18 +741,21 @@ $hasWinLossData  = ($leadsClosed > 0);
                             </div>
                         </div>
 
-                        <div class="d-flex align-items-center gap-3 ms-auto flex-wrap">
+                        <div class="restock-mid">
                             <div class="text-end">
                                 <div class="col-micro-lbl mb-0">Stok / Batas Min</div>
-                                <div class="col-main-val" style="font-size: 0.82rem;">
+                                <div class="col-main-val" style="font-size: 0.85rem;">
                                     <span class="text-danger"><?= (int)$r['total_stok'] ?></span>
                                     <span class="text-muted fw-normal">/ <?= (int)$r['batas_minimum'] . ' ' . htmlspecialchars($r['satuan']) ?></span>
                                 </div>
                             </div>
-                            <span class="badge-pill-red py-1 px-2">
+                            <span class="badge-pill-red py-1 px-2 flex-shrink-0" style="white-space: nowrap;">
                                 Kurang <?= (int)$r['jumlah_harus_restock'] . ' ' . htmlspecialchars($r['satuan']) ?>
                             </span>
-                            <a href="/barang/edit.php?id=<?= urlencode($r['id_material']) ?>" class="btn-toolbar-primary" style="font-size: 0.76rem; padding: 0.34rem 0.75rem;">
+                        </div>
+
+                        <div class="restock-cta">
+                            <a href="/barang/edit.php?id=<?= urlencode($r['id_material']) ?>" class="btn-restock-upd">
                                 <i class="bi bi-arrow-repeat"></i> Update Stok
                             </a>
                         </div>
@@ -569,16 +775,34 @@ $hasWinLossData  = ($leadsClosed > 0);
     Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, sans-serif";
     Chart.defaults.color = '#6B7280';
 
+    // Custom positioner untuk grafik Donat agar tooltip selalu di luar busur lingkaran (tidak menutupi angka tengah)
+    if (Chart.Tooltip && Chart.Tooltip.positioners) {
+        Chart.Tooltip.positioners.outerArc = function (items) {
+            if (!items || !items.length) return false;
+            const el = items[0].element;
+            if (!el || typeof el.startAngle !== 'number' || typeof el.outerRadius !== 'number') {
+                return Chart.Tooltip.positioners.average.call(this, items);
+            }
+            const midAngle = (el.startAngle + el.endAngle) / 2;
+            const r = el.outerRadius + 6;
+            return {
+                x: el.x + Math.cos(midAngle) * r,
+                y: el.y + Math.sin(midAngle) * r
+            };
+        };
+    }
+
     function wrapTooltipLines(text, maxLen) {
         const str = String(text || '').trim();
-        if (!str || !isCompactViewport || str.length <= maxLen) return str;
+        const limit = maxLen || (isCompactViewport ? 22 : 28);
+        if (!str || str.length <= limit) return str;
         const words = str.split(/\s+/);
         const lines = [];
         let line = '';
         words.forEach(function (w) {
             if (!line) {
                 line = w;
-            } else if ((line + ' ' + w).length <= maxLen) {
+            } else if ((line + ' ' + w).length <= limit) {
                 line += ' ' + w;
             } else {
                 lines.push(line);
@@ -589,7 +813,7 @@ $hasWinLossData  = ($leadsClosed > 0);
         return lines;
     }
 
-    // Floating HTML Tooltip anti-clip khusus layar mobile/tablet (<= 900px)
+    // Floating HTML Tooltip anti-clip & anti-overlap angka tengah donat khusus layar mobile/tablet (<= 900px)
     let mobileTipEl = null;
     function getMobileTooltipEl() {
         if (mobileTipEl) return mobileTipEl;
@@ -599,15 +823,15 @@ $hasWinLossData  = ($leadsClosed > 0);
             'position:fixed',
             'z-index:1065',
             'pointer-events:none',
-            'background:rgba(6,42,78,0.96)',
+            'background:rgba(15,23,42,0.94)',
             'color:#F8FAFC',
             'border:1px solid rgba(255,255,255,0.14)',
             'border-radius:10px',
-            'padding:7px 9px',
-            'font-size:10.5px',
-            'line-height:1.35',
-            'max-width:min(220px, calc(100vw - 24px))',
-            'box-shadow:0 10px 26px rgba(6,42,78,0.28)',
+            'padding:10px 12px',
+            'font-size:11px',
+            'line-height:1.38',
+            'max-width:min(230px, calc(100vw - 24px))',
+            'box-shadow:0 12px 28px rgba(15,23,42,0.32)',
             'opacity:0',
             'transition:opacity 0.12s ease',
             'word-break:break-word'
@@ -625,7 +849,7 @@ $hasWinLossData  = ($leadsClosed > 0);
         }
         let html = '';
         if (tooltip.title && tooltip.title.length) {
-            html += '<div style="font-weight:700;color:#FFFFFF;margin-bottom:3px;font-size:11px;">' +
+            html += '<div style="font-weight:700;color:#FFFFFF;margin-bottom:4px;font-size:11.5px;">' +
                 tooltip.title.map(function (t) { return String(t).replace(/</g, '&lt;'); }).join('<br>') +
                 '</div>';
         }
@@ -634,7 +858,7 @@ $hasWinLossData  = ($leadsClosed > 0);
                 const colors = tooltip.labelColors && tooltip.labelColors[i];
                 const bg = colors ? colors.backgroundColor : '#F38218';
                 const lines = (b.lines || []).map(function (l) { return String(l).replace(/</g, '&lt;'); }).join('<br>');
-                html += '<div style="display:flex;align-items:flex-start;gap:5px;margin-top:2px;">' +
+                html += '<div style="display:flex;align-items:flex-start;gap:6px;margin-top:2px;">' +
                     '<span style="width:8px;height:8px;border-radius:2px;margin-top:3px;flex-shrink:0;background:' + bg + ';"></span>' +
                     '<span>' + lines + '</span></div>';
             });
@@ -643,15 +867,25 @@ $hasWinLossData  = ($leadsClosed > 0);
         el.style.opacity = '1';
 
         const rect = chart.canvas.getBoundingClientRect();
-        const tipW = el.offsetWidth || 160;
-        const tipH = el.offsetHeight || 48;
+        const tipW = el.offsetWidth || 165;
+        const tipH = el.offsetHeight || 52;
+        const pad = 12;
         let left = rect.left + tooltip.caretX - (tipW / 2);
-        let top  = rect.top + tooltip.caretY - tipH - 10;
-        const pad = 10;
+        let top  = rect.top + tooltip.caretY - tipH - 14;
+
+        // Untuk donat: selalu posisikan di luar area lingkaran (di atas atau bawah donat) agar tidak menutup angka pusat
+        if (chart.config && chart.config.type === 'doughnut' && chart.chartArea) {
+            const topAboveRing = rect.top + chart.chartArea.top - tipH - 10;
+            const topBelowRing = rect.top + chart.chartArea.bottom + 10;
+            top = (topAboveRing >= pad) ? topAboveRing : topBelowRing;
+        } else if (top < pad) {
+            top = rect.top + tooltip.caretY + 14;
+        }
+
         if (left < pad) left = pad;
         if (left + tipW > window.innerWidth - pad) left = window.innerWidth - tipW - pad;
-        if (top < pad) top = rect.top + tooltip.caretY + 12;
         if (top + tipH > window.innerHeight - pad) top = window.innerHeight - tipH - pad;
+        if (top < pad) top = pad;
         el.style.left = Math.round(left) + 'px';
         el.style.top  = Math.round(top) + 'px';
     }
@@ -665,15 +899,19 @@ $hasWinLossData  = ($leadsClosed > 0);
     const commonTooltip = isCompactViewport ? {
         enabled: false,
         external: mobileExternalTooltip,
-        padding: 7,
-        cornerRadius: 8,
+        confine: true,
+        caretPadding: 14,
+        cornerRadius: 10,
+        padding: { top: 10, bottom: 10, left: 12, right: 12 },
         displayColors: true,
     } : {
-        backgroundColor: '#062A4E',
+        backgroundColor: 'rgba(15, 23, 42, 0.94)',
         titleColor: '#FFFFFF',
-        bodyColor: '#F3F4F6',
-        padding: 10,
-        cornerRadius: 8,
+        bodyColor: '#F1F5F9',
+        cornerRadius: 10,
+        padding: { top: 10, bottom: 10, left: 12, right: 12 },
+        caretPadding: 10,
+        confine: true,
         displayColors: true,
     };
 
@@ -719,11 +957,17 @@ $hasWinLossData  = ($leadsClosed > 0);
                     },
                     tooltip: {
                         ...commonTooltip,
+                        position: 'outerArc',
+                        caretPadding: 14,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
                                 const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                 const pct = total > 0 ? Math.round((ctx.parsed / total) * 100) : 0;
-                                return wrapTooltipLines(` ${ctx.label}: ${ctx.parsed} material (${pct}%)`, 22);
+                                return ` ${ctx.parsed} Material (${pct}%)`;
                             }
                         }
                     }
@@ -759,10 +1003,14 @@ $hasWinLossData  = ($leadsClosed > 0);
                     legend: { display: false },
                     tooltip: {
                         ...commonTooltip,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
                                 const unit = katUnits[ctx.dataIndex] ?? 0;
-                                return wrapTooltipLines(` ${ctx.parsed.x} jenis material (${unit.toLocaleString('id-ID')} total unit)`, 22);
+                                return wrapTooltipLines(` ${ctx.parsed.x} Jenis Material (${unit.toLocaleString('id-ID')} Unit)`, 24);
                             }
                         }
                     }
@@ -811,9 +1059,13 @@ $hasWinLossData  = ($leadsClosed > 0);
                     legend: { display: false },
                     tooltip: {
                         ...commonTooltip,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
-                                return wrapTooltipLines(` ${ctx.parsed.y} prospek pada tahap ${ctx.label}`, 22);
+                                return ` ${ctx.parsed.y} Prospek`;
                             }
                         }
                     }
@@ -861,11 +1113,15 @@ $hasWinLossData  = ($leadsClosed > 0);
                     },
                     tooltip: {
                         ...commonTooltip,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
                                 const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                 const pct = total > 0 ? Math.round((ctx.parsed / total) * 100) : 0;
-                                return wrapTooltipLines(` ${ctx.label}: ${ctx.parsed} proyek (${pct}%)`, 22);
+                                return ` ${ctx.parsed} Proyek (${pct}%)`;
                             }
                         }
                     }

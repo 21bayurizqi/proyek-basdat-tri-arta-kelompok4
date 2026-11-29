@@ -770,16 +770,34 @@ $topChannelBadgeText = $topChannelName !== null
     Chart.defaults.font.size = isCompactViewport ? 10 : 13;
     Chart.defaults.color = '#475569';
 
+    // Custom positioner untuk grafik Donat agar tooltip selalu muncul di luar lingkaran donat (tidak menutupi angka pusat)
+    if (Chart.Tooltip && Chart.Tooltip.positioners) {
+        Chart.Tooltip.positioners.outerArc = function (items) {
+            if (!items || !items.length) return false;
+            const el = items[0].element;
+            if (!el || typeof el.startAngle !== 'number' || typeof el.outerRadius !== 'number') {
+                return Chart.Tooltip.positioners.average.call(this, items);
+            }
+            const midAngle = (el.startAngle + el.endAngle) / 2;
+            const r = el.outerRadius + 6;
+            return {
+                x: el.x + Math.cos(midAngle) * r,
+                y: el.y + Math.sin(midAngle) * r
+            };
+        };
+    }
+
     function wrapTooltipLines(text, maxLen) {
         const str = String(text || '').trim();
-        if (!str || !isCompactViewport || str.length <= maxLen) return str;
+        const limit = maxLen || (isCompactViewport ? 22 : 28);
+        if (!str || str.length <= limit) return str;
         const words = str.split(/\s+/);
         const lines = [];
         let line = '';
         words.forEach(function (w) {
             if (!line) {
                 line = w;
-            } else if ((line + ' ' + w).length <= maxLen) {
+            } else if ((line + ' ' + w).length <= limit) {
                 line += ' ' + w;
             } else {
                 lines.push(line);
@@ -799,15 +817,15 @@ $topChannelBadgeText = $topChannelName !== null
             'position:fixed',
             'z-index:1065',
             'pointer-events:none',
-            'background:rgba(6,42,78,0.96)',
+            'background:rgba(15,23,42,0.94)',
             'color:#F8FAFC',
             'border:1px solid rgba(255,255,255,0.14)',
             'border-radius:10px',
-            'padding:7px 9px',
-            'font-size:10.5px',
-            'line-height:1.35',
-            'max-width:min(220px, calc(100vw - 24px))',
-            'box-shadow:0 10px 26px rgba(6,42,78,0.28)',
+            'padding:10px 12px',
+            'font-size:11px',
+            'line-height:1.38',
+            'max-width:min(230px, calc(100vw - 24px))',
+            'box-shadow:0 12px 28px rgba(15,23,42,0.32)',
             'opacity:0',
             'transition:opacity 0.12s ease',
             'word-break:break-word'
@@ -825,7 +843,7 @@ $topChannelBadgeText = $topChannelName !== null
         }
         let html = '';
         if (tooltip.title && tooltip.title.length) {
-            html += '<div style="font-weight:700;color:#FFFFFF;margin-bottom:3px;font-size:11px;">' +
+            html += '<div style="font-weight:700;color:#FFFFFF;margin-bottom:4px;font-size:11.5px;">' +
                 tooltip.title.map(function (t) { return String(t).replace(/</g, '&lt;'); }).join('<br>') +
                 '</div>';
         }
@@ -834,7 +852,7 @@ $topChannelBadgeText = $topChannelName !== null
                 const colors = tooltip.labelColors && tooltip.labelColors[i];
                 const bg = colors ? colors.backgroundColor : '#F38218';
                 const lines = (b.lines || []).map(function (l) { return String(l).replace(/</g, '&lt;'); }).join('<br>');
-                html += '<div style="display:flex;align-items:flex-start;gap:5px;margin-top:2px;">' +
+                html += '<div style="display:flex;align-items:flex-start;gap:6px;margin-top:2px;">' +
                     '<span style="width:8px;height:8px;border-radius:2px;margin-top:3px;flex-shrink:0;background:' + bg + ';"></span>' +
                     '<span>' + lines + '</span></div>';
             });
@@ -843,15 +861,25 @@ $topChannelBadgeText = $topChannelName !== null
         el.style.opacity = '1';
 
         const rect = chart.canvas.getBoundingClientRect();
-        const tipW = el.offsetWidth || 160;
-        const tipH = el.offsetHeight || 48;
+        const tipW = el.offsetWidth || 165;
+        const tipH = el.offsetHeight || 52;
+        const pad = 12;
         let left = rect.left + tooltip.caretX - (tipW / 2);
-        let top  = rect.top + tooltip.caretY - tipH - 10;
-        const pad = 10;
+        let top  = rect.top + tooltip.caretY - tipH - 14;
+
+        // Untuk donat: selalu posisikan di luar lingkaran agar tidak menutupi angka tengah
+        if (chart.config && chart.config.type === 'doughnut' && chart.chartArea) {
+            const topAboveRing = rect.top + chart.chartArea.top - tipH - 10;
+            const topBelowRing = rect.top + chart.chartArea.bottom + 10;
+            top = (topAboveRing >= pad) ? topAboveRing : topBelowRing;
+        } else if (top < pad) {
+            top = rect.top + tooltip.caretY + 14;
+        }
+
         if (left < pad) left = pad;
         if (left + tipW > window.innerWidth - pad) left = window.innerWidth - tipW - pad;
-        if (top < pad) top = rect.top + tooltip.caretY + 12;
         if (top + tipH > window.innerHeight - pad) top = window.innerHeight - tipH - pad;
+        if (top < pad) top = pad;
         el.style.left = Math.round(left) + 'px';
         el.style.top  = Math.round(top) + 'px';
     }
@@ -865,15 +893,19 @@ $topChannelBadgeText = $topChannelName !== null
     const commonTooltip = isCompactViewport ? {
         enabled: false,
         external: crmMobileExternalTooltip,
-        padding: 7,
-        cornerRadius: 8,
+        confine: true,
+        caretPadding: 14,
+        cornerRadius: 10,
+        padding: { top: 10, bottom: 10, left: 12, right: 12 },
         displayColors: true,
     } : {
-        backgroundColor: '#062A4E',
+        backgroundColor: 'rgba(15, 23, 42, 0.94)',
         titleColor: '#FFFFFF',
         bodyColor: '#F1F5F9',
-        padding: 11,
-        cornerRadius: 9,
+        cornerRadius: 10,
+        padding: { top: 10, bottom: 10, left: 12, right: 12 },
+        caretPadding: 10,
+        confine: true,
         displayColors: true,
     };
 
@@ -916,10 +948,14 @@ $topChannelBadgeText = $topChannelName !== null
                     legend: { display: false },
                     tooltip: {
                         ...commonTooltip,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
                                 const ratio = Math.round((ctx.parsed.x / baseCount) * 100);
-                                return wrapTooltipLines(` ${ctx.parsed.x} prospek (${ratio}% terhadap New Lead)`, 22);
+                                return wrapTooltipLines(` ${ctx.parsed.x} Prospek (${ratio}% dari New Lead)`, 24);
                             }
                         }
                     }
@@ -968,11 +1004,17 @@ $topChannelBadgeText = $topChannelName !== null
                     },
                     tooltip: {
                         ...commonTooltip,
+                        position: 'outerArc',
+                        caretPadding: 14,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
                                 const tot = ctx.dataset.data.reduce((a, b) => a + b, 0);
                                 const pct = tot > 0 ? Math.round((ctx.parsed / tot) * 100) : 0;
-                                return wrapTooltipLines(` ${ctx.label}: ${ctx.parsed} prospek (${pct}%)`, 22);
+                                return ` ${ctx.parsed} Prospek (${pct}%)`;
                             }
                         }
                     }
@@ -1198,9 +1240,13 @@ $topChannelBadgeText = $topChannelName !== null
                     legend: { display: false },
                     tooltip: {
                         ...commonTooltip,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
-                                return wrapTooltipLines(` ${ctx.parsed.x} deal menang (${ctx.label})`, 22);
+                                return ` ${ctx.parsed.x} Deal Menang`;
                             }
                         }
                     }
@@ -1249,9 +1295,13 @@ $topChannelBadgeText = $topChannelName !== null
                     legend: { display: false },
                     tooltip: {
                         ...commonTooltip,
+                        confine: true,
                         callbacks: {
+                            title: function (items) {
+                                return items.length ? wrapTooltipLines(items[0].label, 24) : '';
+                            },
                             label: function (ctx) {
-                                return wrapTooltipLines(` ${ctx.parsed.x} proyek gagal (${ctx.label})`, 22);
+                                return ` ${ctx.parsed.x} Proyek Gagal`;
                             }
                         }
                     }

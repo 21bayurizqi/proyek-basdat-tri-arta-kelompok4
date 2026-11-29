@@ -772,12 +772,102 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             box-shadow: 0 6px 20px rgba(6, 42, 78, 0.06) !important;
         }
 
-        /* Backdrop Kaca Buram & Standar Pop-Up Modal Besar Estetik (Near-Full Content Width) */
+        /* Backdrop Kaca Buram & Standar Global Pop-Up / Modal Presisi (Desktop & Mobile) */
+        .modal-backdrop {
+            z-index: 9990 !important;
+        }
         .modal-backdrop.show {
-            background-color: rgba(6, 42, 78, 0.42) !important;
+            background-color: rgba(6, 42, 78, 0.46) !important;
             opacity: 1 !important;
             backdrop-filter: blur(8px);
             -webkit-backdrop-filter: blur(8px);
+        }
+        .modal {
+            z-index: 9999 !important;
+        }
+        .modal:not(.ta-large-modal) .modal-dialog {
+            width: min(540px, calc(100vw - 24px)) !important;
+            max-width: min(540px, calc(100vw - 24px)) !important;
+            margin: 12px auto !important;
+        }
+        .modal:not(.ta-large-modal) .modal-content {
+            max-height: 85vh;
+            max-height: 85dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 20px !important;
+        }
+        .modal:not(.ta-large-modal) .modal-content > form {
+            display: flex;
+            flex-direction: column;
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .modal:not(.ta-large-modal) .modal-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            padding: 20px !important;
+        }
+        .modal .badge-pill-soft,
+        .modal .badge-pill-red,
+        .modal .sv-history-badge {
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .ta-modal-head {
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .ta-modal-body-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .ta-modal-foot {
+            padding: 14px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex-shrink: 0;
+            border-top: 1px solid rgba(13, 85, 155, 0.12);
+            background: rgba(255, 255, 255, 0.55);
+        }
+        .ta-modal-foot-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        @media (max-width: 540px) {
+            .ta-modal-foot-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .ta-modal-foot-row > form,
+            .ta-modal-foot-row > button,
+            .ta-modal-foot-row > form > button,
+            .ta-modal-foot-row > a {
+                width: 100%;
+                justify-content: center;
+            }
+        }
+        .mat-detail-modal,
+        .scan-premium-modal {
+            max-height: 85vh !important;
+            max-height: 85dvh !important;
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
         }
         .ta-large-modal .modal-dialog {
             max-width: min(92vw, 1140px);
@@ -1098,7 +1188,7 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 overflow-x: hidden;
                 padding-left: env(safe-area-inset-left);
                 padding-right: env(safe-area-inset-right);
-                padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
+                padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important;
             }
             .content-area > main {
                 padding: 0.85rem !important;
@@ -1546,15 +1636,19 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
             .mobile-card-list {
                 display: flex !important;
                 flex-direction: column;
-                gap: 11px;
+                gap: 10px;
                 width: 100%;
                 max-width: 100%;
             }
             .mcard {
+                box-sizing: border-box;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
                 background: linear-gradient(145deg, rgba(244, 248, 254, 0.95) 0%, rgba(254, 248, 242, 0.94) 100%);
                 border: 1px solid rgba(13, 85, 155, 0.17);
                 border-radius: 16px;
-                padding: 0.9rem 0.95rem;
+                padding: 14px;
                 box-shadow: 0 5px 16px rgba(6, 42, 78, 0.06);
                 width: 100%;
                 min-width: 0;
@@ -1572,7 +1666,7 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 align-items: flex-start;
                 justify-content: space-between;
                 gap: 10px;
-                margin-bottom: 8px;
+                margin-bottom: 0;
             }
             .mcard-title {
                 font-size: 0.95rem;
@@ -1593,7 +1687,7 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 6px;
-                margin-bottom: 9px;
+                margin-bottom: 0;
             }
             .mcard-badge {
                 display: inline-flex;
@@ -1611,11 +1705,11 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 display: grid;
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 8px;
-                padding: 8px 10px;
+                padding: 10px;
                 border-radius: 11px;
                 background: rgba(255, 255, 255, 0.65);
                 border: 1px solid rgba(13, 85, 155, 0.1);
-                margin-bottom: 8px;
+                margin-bottom: 0;
             }
             .mcard-kv {
                 min-width: 0;
@@ -1640,7 +1734,7 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 font-size: 12.5px;
                 color: #334155;
                 line-height: 1.45;
-                padding: 8px 10px;
+                padding: 10px;
                 border-radius: 10px;
                 background: rgba(255, 255, 255, 0.56);
                 border: 1px solid rgba(13, 85, 155, 0.09);
@@ -1650,9 +1744,9 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 align-items: center;
                 justify-content: space-between;
                 gap: 8px;
-                margin-top: 10px;
-                padding-top: 9px;
-                border-top: 1px solid rgba(13, 85, 155, 0.12);
+                margin-top: 0;
+                padding-top: 10px;
+                border-top: 1px solid rgba(15, 23, 42, 0.06);
                 flex-wrap: wrap;
             }
 
@@ -1669,23 +1763,25 @@ if (file_exists(__DIR__ . '/../assets/logo-tri-arta.png')) {
                 -webkit-overflow-scrolling: touch;
             }
 
-            /* Modal Responsive 100dvh */
+            /* Modal Responsive 85dvh (Anti-Clip & Anti-Overlap) */
             .modal-dialog {
-                margin: 0.65rem auto !important;
-                max-width: calc(100vw - 1.3rem) !important;
+                margin: 12px auto !important;
+                width: calc(100vw - 24px) !important;
+                max-width: calc(100vw - 24px) !important;
             }
             .ta-large-modal .modal-dialog {
-                max-width: calc(100vw - 1rem) !important;
-                margin: 0.5rem auto !important;
+                width: calc(100vw - 24px) !important;
+                max-width: calc(100vw - 24px) !important;
+                margin: 12px auto !important;
             }
             .ta-large-modal .modal-content {
-                max-height: calc(100vh - 1rem);
-                max-height: calc(100dvh - 1rem);
+                max-height: 85vh !important;
+                max-height: 85dvh !important;
                 border-radius: 18px !important;
             }
             .ta-lm-header, .ta-lm-body, .ta-lm-footer {
-                padding-left: 1rem !important;
-                padding-right: 1rem !important;
+                padding-left: 20px !important;
+                padding-right: 20px !important;
             }
             .ta-lm-footer {
                 flex-wrap: wrap;

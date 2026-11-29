@@ -590,58 +590,66 @@ include __DIR__ . '/../layout/header.php';
 
 <!-- MODAL DETAIL EVALUASI PROYEK LOSS (#lossDetailModal) -->
 <div class="modal fade" id="lossDetailModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 overflow-hidden">
-            <div class="px-4 py-3 d-flex align-items-center justify-content-between" style="background: linear-gradient(90deg, rgba(244, 63, 94, 0.18), rgba(255, 241, 242, 0.92)); border-bottom: 1px solid rgba(244, 63, 94, 0.2);">
+            <div class="ta-modal-head" style="background: linear-gradient(90deg, rgba(244, 63, 94, 0.18), rgba(255, 241, 242, 0.92)); border-bottom: 1px solid rgba(244, 63, 94, 0.2);">
                 <div class="d-flex align-items-center gap-2 min-w-0">
-                    <div class="prod-thumb" style="width: 38px; height: 38px; background: #FFF1F2; color: #E11D48;"><i class="bi bi-x-octagon-fill"></i></div>
+                    <div class="prod-thumb flex-shrink-0" style="width: 38px; height: 38px; background: #FFF1F2; color: #E11D48;"><i class="bi bi-x-octagon-fill"></i></div>
                     <div class="min-w-0">
                         <h5 class="mb-0 fw-bold text-truncate" style="color: #9F1239; font-size: 1.05rem;">Detail Evaluasi Proyek Loss</h5>
                         <div id="lossDetSub" class="col-micro-lbl mb-0">-</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close flex-shrink-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
 
-            <div class="modal-body px-4 py-3">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div class="modal-body ta-modal-body-stack">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <span id="lossDetSumber" class="badge-pill-soft">-</span>
                     <span id="lossDetIndikator" class="badge-pill-soft" style="background: #FFF1F2; color: #BE123C;">Indikator</span>
                 </div>
 
-                <div class="p-3 rounded-3 mb-3" style="background: linear-gradient(145deg, rgba(228, 238, 249, 0.6), rgba(252, 241, 229, 0.6)); border: 1px solid rgba(13, 85, 155, 0.14);">
-                    <div class="fw-bold" id="lossDetProyek" style="color: var(--ta-navy); font-size: 1rem;">-</div>
-                    <div class="fw-semibold" id="lossDetKlien" style="color: var(--ta-blue); font-size: 13.5px;">-</div>
-                    <div class="mb-2">
-                        <span id="lossDetSvBadge" class="sv-history-badge is-none">Tanpa Site Visit</span>
+                <div class="p-3 rounded-3 d-flex flex-column gap-2" style="background: linear-gradient(145deg, rgba(228, 238, 249, 0.6), rgba(252, 241, 229, 0.6)); border: 1px solid rgba(13, 85, 155, 0.14);">
+                    <div>
+                        <div class="fw-bold" id="lossDetProyek" style="color: var(--ta-navy); font-size: 1rem;">-</div>
+                        <div class="fw-semibold" id="lossDetKlien" style="color: var(--ta-blue); font-size: 13.5px;">-</div>
                     </div>
-                    <div class="mb-2">
+                    <div>
+                        <span id="lossDetSvBadge" class="sv-history-badge is-none mt-0">Tanpa Site Visit</span>
+                    </div>
+                    <div>
                         <span class="col-micro-lbl">Estimasi Nilai Proyek: </span>
                         <strong id="lossDetNilai" style="font-size: 13.5px; color: var(--ta-navy);">-</strong>
                     </div>
-                    <div class="col-micro-lbl mb-0">Lokasi Proyek</div>
-                    <div id="lossDetLokasi" style="font-size: 13px; color: var(--ta-navy);">-</div>
-                    <iframe id="lossDetMap" class="detail-gmaps-mini d-none" loading="lazy" allowfullscreen></iframe>
-                    <a id="lossDetMapBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-toolbar-white mt-2 d-none" style="font-size: 12px; padding: 4px 11px;">
-                        <i class="bi bi-geo-alt-fill" style="color: var(--ta-orange);"></i> Buka di Google Maps
-                    </a>
+                    <div>
+                        <div class="col-micro-lbl mb-0">Lokasi Proyek</div>
+                        <div id="lossDetLokasi" style="font-size: 13px; color: var(--ta-navy);">-</div>
+                        <iframe id="lossDetMap" class="detail-gmaps-mini d-none" loading="lazy" allowfullscreen></iframe>
+                        <a id="lossDetMapBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-toolbar-white mt-2 d-none" style="font-size: 12px; padding: 4px 11px;">
+                            <i class="bi bi-geo-alt-fill" style="color: var(--ta-orange);"></i> Buka di Google Maps
+                        </a>
+                    </div>
                 </div>
 
-                <div class="col-micro-lbl mb-1">Alasan Evaluasi Lengkap</div>
-                <div id="lossDetAlasan" class="p-3 rounded-3" style="background: rgba(255,255,255,0.88); border: 1px solid rgba(13, 85, 155, 0.14); font-size: 13.5px; color: var(--ta-navy); white-space: pre-line;">-</div>
+                <div class="d-flex flex-column gap-1">
+                    <div class="col-micro-lbl mb-0">Alasan Evaluasi Lengkap</div>
+                    <div id="lossDetAlasan" class="p-3 rounded-3" style="background: rgba(255,255,255,0.88); border: 1px solid rgba(13, 85, 155, 0.14); font-size: 13.5px; color: var(--ta-navy); white-space: pre-line;">-</div>
+                </div>
             </div>
 
-            <div class="px-4 pb-4 pt-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <form method="POST" class="m-0" onsubmit="return confirm('Kembalikan Proyek Loss ini ke Pipeline Aktif (Quotation)?');">
-                    <input type="hidden" name="aksi_reopen" value="1">
-                    <input type="hidden" name="id_lead" id="lossReopenId" value="">
-                    <button type="submit" class="btn-toolbar-white" style="color: #B45309; font-size: 13px;">
-                        <i class="bi bi-arrow-counterclockwise"></i> Kembalikan ke Pipeline Aktif
+            <div class="ta-modal-foot">
+                <div class="ta-modal-foot-row">
+                    <form method="POST" class="m-0" onsubmit="return confirm('Kembalikan Proyek Loss ini ke Pipeline Aktif (Quotation)?');">
+                        <input type="hidden" name="aksi_reopen" value="1">
+                        <input type="hidden" name="id_lead" id="lossReopenId" value="">
+                        <button type="submit" class="btn-toolbar-white" style="color: #B45309; font-size: 13px;">
+                            <i class="bi bi-arrow-counterclockwise"></i> Kembalikan ke Pipeline Aktif
+                        </button>
+                    </form>
+                    <button type="button" id="btnLossSwitchEdit" class="btn-toolbar-primary" style="font-size: 13px;">
+                        <i class="bi bi-pencil-square"></i> Edit Evaluasi Loss
                     </button>
-                </form>
-                <button type="button" id="btnLossSwitchEdit" class="btn-toolbar-primary" style="font-size: 13px;">
-                    <i class="bi bi-pencil-square"></i> Edit Evaluasi Loss
-                </button>
+                </div>
             </div>
         </div>
     </div>

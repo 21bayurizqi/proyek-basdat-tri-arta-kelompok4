@@ -704,32 +704,34 @@ include __DIR__ . '/../layout/header.php';
 
 <!-- MODAL DETAIL ALASAN KEMENANGAN LENGKAP (#winDetailModal) -->
 <div class="modal fade" id="winDetailModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 560px;">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content rounded-4 overflow-hidden">
-            <div class="px-4 py-3 d-flex align-items-center justify-content-between" style="background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(236, 253, 245, 0.92)); border-bottom: 1px solid rgba(16, 185, 129, 0.2);">
+            <div class="ta-modal-head" style="background: linear-gradient(90deg, rgba(16, 185, 129, 0.2), rgba(236, 253, 245, 0.92)); border-bottom: 1px solid rgba(16, 185, 129, 0.2);">
                 <div class="d-flex align-items-center gap-2 min-w-0">
-                    <div class="prod-thumb" style="width: 38px; height: 38px; background: #ECFDF5; color: #059669;"><i class="bi bi-trophy-fill"></i></div>
+                    <div class="prod-thumb flex-shrink-0" style="width: 38px; height: 38px; background: #ECFDF5; color: #059669;"><i class="bi bi-trophy-fill"></i></div>
                     <div class="min-w-0">
                         <h5 class="mb-0 fw-bold text-truncate" style="color: #065F46; font-size: 1.05rem;">Detail Proyek Win</h5>
                         <div id="winDetSub" class="col-micro-lbl mb-0">-</div>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close flex-shrink-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
 
-            <div class="modal-body px-4 py-3">
-                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+            <div class="modal-body ta-modal-body-stack">
+                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <span id="winDetKontrak" class="badge-pill-soft" style="background: #EFF6FF; color: var(--ta-navy); font-weight: 700;">SPK/...</span>
                     <span id="winDetIndikator" class="badge-pill-soft" style="background: #ECFDF5; color: #047857;">Indikator</span>
                 </div>
 
-                <div class="p-3 rounded-3 mb-3" style="background: linear-gradient(145deg, rgba(228, 238, 249, 0.6), rgba(252, 241, 229, 0.6)); border: 1px solid rgba(13, 85, 155, 0.14);">
-                    <div class="fw-bold" id="winDetProyek" style="color: var(--ta-navy); font-size: 1rem;">-</div>
-                    <div class="fw-semibold" id="winDetKlien" style="color: var(--ta-blue); font-size: 13.5px;">-</div>
-                    <div class="mb-2">
-                        <span id="winDetSvBadge" class="sv-history-badge is-none">Tanpa Site Visit</span>
+                <div class="p-3 rounded-3 d-flex flex-column gap-2" style="background: linear-gradient(145deg, rgba(228, 238, 249, 0.6), rgba(252, 241, 229, 0.6)); border: 1px solid rgba(13, 85, 155, 0.14);">
+                    <div>
+                        <div class="fw-bold" id="winDetProyek" style="color: var(--ta-navy); font-size: 1rem;">-</div>
+                        <div class="fw-semibold" id="winDetKlien" style="color: var(--ta-blue); font-size: 13.5px;">-</div>
                     </div>
-                    <div class="row g-2 mb-2">
+                    <div>
+                        <span id="winDetSvBadge" class="sv-history-badge is-none mt-0">Tanpa Site Visit</span>
+                    </div>
+                    <div class="row g-2">
                         <div class="col-4">
                             <div class="col-micro-lbl mb-0">Nilai Kontrak</div>
                             <div id="winDetNilai" class="fw-bold" style="font-size: 13px; color: var(--ta-navy);">-</div>
@@ -743,29 +745,35 @@ include __DIR__ . '/../layout/header.php';
                             <div id="winDetMargin" class="fw-bold" style="font-size: 13px; color: var(--ta-blue);">-</div>
                         </div>
                     </div>
-                    <div class="col-micro-lbl mb-0">Lokasi Proyek</div>
-                    <div id="winDetLokasi" style="font-size: 13px; color: var(--ta-navy);">-</div>
-                    <iframe id="winDetMap" class="detail-gmaps-mini d-none" loading="lazy" allowfullscreen></iframe>
-                    <a id="winDetMapBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-toolbar-white mt-2 d-none" style="font-size: 12px; padding: 4px 11px;">
-                        <i class="bi bi-geo-alt-fill" style="color: var(--ta-orange);"></i> Buka di Google Maps
-                    </a>
+                    <div>
+                        <div class="col-micro-lbl mb-0">Lokasi Proyek</div>
+                        <div id="winDetLokasi" style="font-size: 13px; color: var(--ta-navy);">-</div>
+                        <iframe id="winDetMap" class="detail-gmaps-mini d-none" loading="lazy" allowfullscreen></iframe>
+                        <a id="winDetMapBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-toolbar-white mt-2 d-none" style="font-size: 12px; padding: 4px 11px;">
+                            <i class="bi bi-geo-alt-fill" style="color: var(--ta-orange);"></i> Buka di Google Maps
+                        </a>
+                    </div>
                 </div>
 
-                <div class="col-micro-lbl mb-1">Alasan Kemenangan Lengkap</div>
-                <div id="winDetAlasan" class="p-3 rounded-3" style="background: rgba(255,255,255,0.88); border: 1px solid rgba(13, 85, 155, 0.14); font-size: 13.5px; color: var(--ta-navy); white-space: pre-line;">-</div>
+                <div class="d-flex flex-column gap-1">
+                    <div class="col-micro-lbl mb-0">Alasan Kemenangan Lengkap</div>
+                    <div id="winDetAlasan" class="p-3 rounded-3" style="background: rgba(255,255,255,0.88); border: 1px solid rgba(13, 85, 155, 0.14); font-size: 13.5px; color: var(--ta-navy); white-space: pre-line;">-</div>
+                </div>
             </div>
 
-            <div class="px-4 pb-4 pt-2 d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <form method="POST" class="m-0" onsubmit="return confirm('Kembalikan Proyek Win ini ke Pipeline Aktif (Quotation)?');">
-                    <input type="hidden" name="aksi_reopen" value="1">
-                    <input type="hidden" name="id_lead" id="winReopenId" value="">
-                    <button type="submit" class="btn-toolbar-white" style="color: #B45309; font-size: 13px;">
-                        <i class="bi bi-arrow-counterclockwise"></i> Kembalikan ke Pipeline Aktif
+            <div class="ta-modal-foot">
+                <div class="ta-modal-foot-row">
+                    <form method="POST" class="m-0" onsubmit="return confirm('Kembalikan Proyek Win ini ke Pipeline Aktif (Quotation)?');">
+                        <input type="hidden" name="aksi_reopen" value="1">
+                        <input type="hidden" name="id_lead" id="winReopenId" value="">
+                        <button type="submit" class="btn-toolbar-white" style="color: #B45309; font-size: 13px;">
+                            <i class="bi bi-arrow-counterclockwise"></i> Kembalikan ke Pipeline Aktif
+                        </button>
+                    </form>
+                    <button type="button" id="btnWinSwitchEdit" class="btn-toolbar-primary" style="font-size: 13px;">
+                        <i class="bi bi-pencil-square"></i> Edit Detail Win
                     </button>
-                </form>
-                <button type="button" id="btnWinSwitchEdit" class="btn-toolbar-primary" style="font-size: 13px;">
-                    <i class="bi bi-pencil-square"></i> Edit Detail Win
-                </button>
+                </div>
             </div>
         </div>
     </div>
