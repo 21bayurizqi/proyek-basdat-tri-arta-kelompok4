@@ -428,8 +428,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             // Pastikan seluruh kolom proyek & leads siap SEBELUM membuka transaksi (jangan jalankan DDL di dalam beginTransaction)
-            ensureProyekLeadColumn($pdo);
             if ($tahapanBaru === 'Win') {
+                ensureProyekLeadColumnVerified($pdo);
                 migrateLegacyWinContracts($pdo);
             }
 
@@ -477,6 +477,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
                 }
                 $leadRow = $upd->fetch();
+                $upd->closeCursor();
 
                 $newProyekId = null;
                 if ($leadRow && $tahapanBaru === 'Win') {

@@ -702,6 +702,28 @@ function _runProyekLeadColumnMigration(PDO $pdo): void
 }
 
 /**
+ * Verifikasi langsung keberadaan kolom `proyek.id_lead_sumber` sebelum transaksi `Win`
+ * (kebal terhadap lock file basi bila database baru saja di-import ulang).
+ */
+function ensureProyekLeadColumnVerified(PDO $pdo): void
+{
+    if ($pdo->inTransaction()) {
+        return;
+    }
+    $exists = (bool)$pdo->query("
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'proyek'
+          AND column_name = 'id_lead_sumber'
+        LIMIT 1
+    ")->fetchColumn();
+    if (!$exists) {
+        $pdo->exec("ALTER TABLE proyek ADD COLUMN IF NOT EXISTS id_lead_sumber INT");
+    }
+}
+
+/**
  * Generate nomor kontrak resmi berikutnya: SPK/TAK/{YYYY}/{MM}-{NNN}
  * Melanjutkan 3 digit nomor urut terbesar dari seluruh no_kontrak di tabel proyek.
  */
@@ -782,7 +804,7 @@ function migrateLegacyWinContracts(PDO $pdo): void
 function _runLegacyWinContractsMigration(PDO $pdo): void
 {
     static $ran = false;
-    if ($ran) {
+    if ($ran || $pdo->inTransaction()) {
         return;
     }
 
@@ -796,10 +818,7 @@ function _runLegacyWinContractsMigration(PDO $pdo): void
     ")->fetchAll();
 
     if (count($legacyRows) > 0) {
-        $ownTx = !$pdo->inTransaction();
-        if ($ownTx) {
-            $pdo->beginTransaction();
-        }
+        $pdo->beginTransaction();
         try {
             $upd = $pdo->prepare("
                 UPDATE proyek
@@ -825,16 +844,12 @@ function _runLegacyWinContractsMigration(PDO $pdo): void
                     ':old_id'      => $row['id_proyek'],
                 ]);
             }
-            if ($ownTx) {
-                $pdo->commit();
-            }
+            $pdo->commit();
         } catch (Throwable $e) {
-            if ($ownTx && $pdo->inTransaction()) {
+            if ($pdo->inTransaction()) {
                 $pdo->rollBack();
-            } else {
-                // Jangan pernah menelan error di dalam transaksi luar (mencegah PostgreSQL SQLSTATE 25P02)
-                throw $e;
             }
+            throw $e;
         }
     }
 
@@ -885,9 +900,9 @@ function syncLeadWinToProyek(
         ? mb_substr($lokasiFinal, 0, 150, 'UTF-8')
         : substr($lokasiFinal, 0, 150);
 
-    // Kunci tabel proyek selama transaksi agar generator ID/No Kontrak & cek duplikat 100% aman dari race condition
+    // Advisory lock transaksi PostgreSQL agar generator ID/No Kontrak & cek duplikat aman tanpa butuh hak LOCK TABLE
     if ($pdo->inTransaction()) {
-        $pdo->exec("LOCK TABLE proyek IN SHARE ROW EXCLUSIVE MODE");
+        $pdo->query("SELECT pg_advisory_xact_lock(948271)")->closeCursor();
     }
 
     // Cek duplikasi aman berdasarkan id_lead_sumber, nama_proyek, atau nama_klien (tanpa parameter berulang)
