@@ -69,40 +69,80 @@ function createInitialKemasanQr(
 }
 
 /**
- * Sinkronisasi otomatis: buatkan 1 entri `kemasan_qr` awal untuk setiap `material`
- * yang memiliki `total_stok > 0` namun belum memiliki satu pun baris di `kemasan_qr`.
+ * Sinkronisasi otomatis:
+ * 1) Buatkan 1 entri `kemasan_qr` awal untuk setiap material aktif (`total_stok > 0`)
+ *    yang belum memiliki baris `kemasan_qr` aktif (`qty_sisa > 0`).
+ * 2) Jika admin melakukan restock pada `material.total_stok` lewat halaman Edit Material
+ *    sehingga `total_stok` melebihi total `qty_sisa` kemasan QR aktifnya, tambahkan selisihnya
+ *    ke kemasan QR terbaru agar stok yang baru ditambah langsung tersedia untuk Barang Keluar.
  */
 function syncMissingKemasanQr(PDO $pdo): int
 {
-    $missingRows = $pdo->query("
-        SELECT m.id_material, m.kategori, m.total_stok
+    $activeMats = $pdo->query("
+        SELECT m.id_material, m.kategori, m.total_stok,
+               COALESCE(SUM(k.qty_sisa), 0) AS total_qr_sisa
         FROM material m
         LEFT JOIN kemasan_qr k ON m.id_material = k.id_material
         WHERE m.total_stok > 0
           AND COALESCE(m.is_active, TRUE) = TRUE
-          AND k.kode_qr IS NULL
+        GROUP BY m.id_material, m.kategori, m.total_stok
+        HAVING COALESCE(SUM(k.qty_sisa), 0) < m.total_stok
         ORDER BY m.id_material ASC
     ")->fetchAll();
 
-    if (count($missingRows) === 0) {
+    if (count($activeMats) === 0) {
         return 0;
     }
 
-    $created = 0;
+    $synced = 0;
     $manageTx = !$pdo->inTransaction();
     try {
         if ($manageTx) {
             $pdo->beginTransaction();
         }
-        foreach ($missingRows as $row) {
-            $qr = createInitialKemasanQr(
-                $pdo,
-                $row['id_material'],
-                $row['kategori'],
-                (int)$row['total_stok']
-            );
-            if ($qr !== null) {
-                $created++;
+        $stmtLatestQr = $pdo->prepare("
+            SELECT kode_qr, qty_awal, qty_sisa
+            FROM kemasan_qr
+            WHERE id_material = :id_mat
+            ORDER BY qty_sisa DESC, tgl_masuk DESC, kode_qr DESC
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $stmtUpdQr = $pdo->prepare("
+            UPDATE kemasan_qr
+            SET qty_awal = :awal,
+                qty_sisa = :sisa,
+                status_kemasan = 'Tersedia'
+            WHERE kode_qr = :qr
+        ");
+
+        foreach ($activeMats as $row) {
+            $diff = (int)$row['total_stok'] - (int)$row['total_qr_sisa'];
+            if ($diff <= 0) {
+                continue;
+            }
+            $stmtLatestQr->execute([':id_mat' => $row['id_material']]);
+            $existingQr = $stmtLatestQr->fetch();
+
+            if ($existingQr) {
+                $newSisa = (int)$existingQr['qty_sisa'] + $diff;
+                $newAwal = max((int)$existingQr['qty_awal'], $newSisa);
+                $stmtUpdQr->execute([
+                    ':awal' => $newAwal,
+                    ':sisa' => $newSisa,
+                    ':qr'   => $existingQr['kode_qr'],
+                ]);
+                $synced++;
+            } else {
+                $qr = createInitialKemasanQr(
+                    $pdo,
+                    $row['id_material'],
+                    $row['kategori'],
+                    (int)$row['total_stok']
+                );
+                if ($qr !== null) {
+                    $synced++;
+                }
             }
         }
         if ($manageTx) {
@@ -116,6 +156,6 @@ function syncMissingKemasanQr(PDO $pdo): int
         }
     }
 
-    return $created;
+    return $synced;
 }
 
