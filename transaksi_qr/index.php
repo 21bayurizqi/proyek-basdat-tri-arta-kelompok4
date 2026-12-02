@@ -3,6 +3,9 @@ require_once __DIR__ . '/../config/auth.php';
 requireAuth();
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/qr_helper.php';
+require_once __DIR__ . '/../config/app_helpers.php';
+
+ensureSchemaMigrationsOnce($pdo);
 
 // Sinkronisasi otomatis material berstok > 0 yang belum memiliki entri kemasan_qr
 syncMissingKemasanQr($pdo);
@@ -11,7 +14,7 @@ $isApprover = isApproverAdmin();
 
 include __DIR__ . '/../layout/header.php';
 
-// Katalog Material + Lokasi Rak QR dari PostgreSQL untuk lookup cepat hasil scan
+// Katalog Material Aktif + Lokasi Rak QR dari PostgreSQL untuk lookup cepat hasil scan
 $catalogRows = $pdo->query("
     SELECT m.id_material, m.nama_material, m.kategori, m.merek, m.spesifikasi_teknis,
            m.total_stok, m.batas_minimum, m.satuan, m.gambar, m.foto_data,
@@ -30,16 +33,18 @@ $catalogRows = $pdo->query("
                LIMIT 1
            ) AS kode_qr_aktif
     FROM material m
+    WHERE COALESCE(m.is_active, TRUE) = TRUE
     ORDER BY m.id_material ASC
 ")->fetchAll();
 
-// Peta tambahan berdasarkan kode_qr kemasan agar scan kode QR rak (QR-SEC-...) juga langsung cocok
+// Peta tambahan berdasarkan kode_qr kemasan aktif agar scan kode QR rak (QR-SEC-...) juga langsung cocok
 $qrBatchRows = $pdo->query("
     SELECT k.kode_qr, k.section_gudang, k.qty_sisa, k.status_kemasan,
            m.id_material, m.nama_material, m.kategori, m.merek, m.spesifikasi_teknis,
            m.total_stok, m.batas_minimum, m.satuan, m.gambar, m.foto_data
     FROM kemasan_qr k
     JOIN material m ON k.id_material = m.id_material
+    WHERE COALESCE(m.is_active, TRUE) = TRUE
     ORDER BY k.kode_qr ASC
 ")->fetchAll();
 

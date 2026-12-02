@@ -5,9 +5,31 @@ require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/qr_helper.php';
 require_once __DIR__ . '/../config/app_helpers.php';
 
-// Sinkronisasi otomatis material berstok > 0 & migrasi nomor kontrak lama SPK/TAK/WIN-*
+ensureSchemaMigrationsOnce($pdo);
+
+// Sinkronisasi otomatis material berstok > 0 yang belum memiliki entri kemasan_qr & migrasi nomor kontrak lama
 syncMissingKemasanQr($pdo);
 migrateLegacyWinContracts($pdo);
+
+function generateNextIdKeluar(PDO $pdo): string
+{
+    $tahunIni = date('Y');
+    $stmtMax = $pdo->prepare("
+        SELECT COALESCE(MAX(CAST(SUBSTRING(id_keluar FROM '([0-9]+)$') AS INTEGER)), 0)
+        FROM barang_keluar
+        WHERE id_keluar ~ :pattern
+    ");
+    $stmtMax->execute([':pattern' => '^OUT-' . $tahunIni . '-[0-9]+$']);
+    $nextNum = ((int)$stmtMax->fetchColumn()) + 1;
+    return sprintf('OUT-%s-%03d', $tahunIni, $nextNum);
+}
+
+$loggedInUser = getAuthUser();
+$sessionStaffId = trim((string)($_SESSION['id_staf'] ?? ''));
+$sessionStaffDisplay = trim((string)($loggedInUser['nama'] ?? 'Staf Aktif'));
+if (!empty($loggedInUser['nama_jabatan'])) {
+    $sessionStaffDisplay .= ' (' . trim((string)$loggedInUser['nama_jabatan']) . ')';
+}
 
 $proyekList = $pdo->query("
     SELECT id_proyek, no_kontrak, nama_proyek, status_proyek
@@ -17,42 +39,22 @@ $proyekList = $pdo->query("
         no_kontrak DESC,
         id_proyek DESC
 ")->fetchAll();
-$stafList   = $pdo->query("
-    SELECT s.id_staf, s.nama, j.nama_jabatan
-    FROM staf s
-    JOIN jabatan j ON s.id_jabatan = j.id_jabatan
-    ORDER BY s.id_staf ASC
-")->fetchAll();
-$qrList     = $pdo->query("
+
+// Hanya tampilkan kemasan QR dari material aktif (is_active = TRUE) dengan sisa stok > 0
+$qrList = $pdo->query("
     SELECT k.kode_qr, k.qty_sisa, k.qty_awal, k.section_gudang, m.id_material, m.nama_material, m.satuan
     FROM kemasan_qr k
     JOIN material m ON k.id_material = m.id_material
     WHERE k.qty_sisa > 0
+      AND COALESCE(m.is_active, TRUE) = TRUE
     ORDER BY k.kode_qr ASC
 ")->fetchAll();
 
-// Generate saran ID transaksi berikutnya berdasarkan data PostgreSQL
-$tahunIni = date('Y');
-$stmtLastId = $pdo->prepare("
-    SELECT id_keluar
-    FROM barang_keluar
-    WHERE id_keluar LIKE :prefix
-    ORDER BY id_keluar DESC
-    LIMIT 1
-");
-$stmtLastId->execute([':prefix' => "OUT-$tahunIni-%"]);
-$lastIdKeluar = $stmtLastId->fetchColumn();
-$nextNum = 1;
-if ($lastIdKeluar && preg_match('/-(\d+)$/', $lastIdKeluar, $m)) {
-    $nextNum = ((int)$m[1]) + 1;
-}
-$suggestedIdKeluar = sprintf('OUT-%s-%03d', $tahunIni, $nextNum);
+$suggestedIdKeluar = generateNextIdKeluar($pdo);
 
 $error = '';
 $form = [
-    'id_keluar'        => $suggestedIdKeluar,
     'id_proyek'        => '',
-    'id_staf_pemohon'  => $_SESSION['id_staf'] ?? '',
     'tujuan_keperluan' => '',
     'kode_qr'          => trim($_GET['kode_qr'] ?? ''),
     'qty_keluar'       => '1',
@@ -60,35 +62,38 @@ $form = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $id_keluar  = strtoupper(trim($_POST['id_keluar'] ?? ''));
-    $id_proyek  = trim($_POST['id_proyek'] ?? '');
-    $id_pemohon = trim($_POST['id_staf_pemohon'] ?? '');
-    $keperluan  = trim($_POST['tujuan_keperluan'] ?? '');
-    $kode_qr    = trim($_POST['kode_qr'] ?? '');
+    // ID Transaksi Keluar & Staf Pemohon DIKUNCI di backend (abaikan input $_POST untuk keduanya)
+    $id_pemohon = $sessionStaffId;
+    $id_proyek  = trim((string)($_POST['id_proyek'] ?? ''));
+    $keperluan  = trim((string)($_POST['tujuan_keperluan'] ?? ''));
+    $kode_qr    = trim((string)($_POST['kode_qr'] ?? ''));
     $qty_keluar = (int)($_POST['qty_keluar'] ?? 0);
-    $keterangan = trim($_POST['keterangan'] ?? '');
+    $keterangan = trim((string)($_POST['keterangan'] ?? ''));
 
     $form = [
-        'id_keluar'        => $id_keluar,
         'id_proyek'        => $id_proyek,
-        'id_staf_pemohon'  => $id_pemohon,
         'tujuan_keperluan' => $keperluan,
         'kode_qr'          => $kode_qr,
         'qty_keluar'       => (string)$qty_keluar,
         'keterangan'       => $keterangan,
     ];
 
-    if ($id_keluar === '' || $id_proyek === '' || $id_pemohon === '' || $keperluan === '' || $kode_qr === '' || $qty_keluar <= 0) {
+    if ($id_pemohon === '') {
+        $error = 'Sesi akun staf tidak valid. Silakan login kembali.';
+    } elseif ($id_proyek === '' || $keperluan === '' || $kode_qr === '' || $qty_keluar <= 0) {
         $error = 'Semua field bertanda * wajib diisi dan jumlah keluar harus lebih dari 0.';
-    } elseif (strlen($id_keluar) > 15) {
-        $error = 'ID Transaksi Keluar maksimal 15 karakter (sesuai skema PostgreSQL).';
     } else {
         try {
             $pdo->beginTransaction();
 
-            // 1. Kunci baris kemasan_qr & material terkait lalu validasi kecukupan stok
+            // Kunci tabel barang_keluar & generate ulang ID OUT-YYYY-NNN terbaru langsung dari DB (bebas bentrok)
+            $pdo->exec("LOCK TABLE barang_keluar IN SHARE ROW EXCLUSIVE MODE");
+            $id_keluar = generateNextIdKeluar($pdo);
+
+            // 1. Kunci baris kemasan_qr & material terkait lalu validasi status aktif & kecukupan stok
             $stmtCheckQr = $pdo->prepare("
-                SELECT k.qty_sisa, k.id_material, m.total_stok, m.satuan
+                SELECT k.qty_sisa, k.id_material, m.nama_material, m.total_stok, m.satuan,
+                       COALESCE(m.is_active, TRUE) AS is_active
                 FROM kemasan_qr k
                 JOIN material m ON k.id_material = m.id_material
                 WHERE k.kode_qr = :qr
@@ -100,6 +105,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$qrRow) {
                 $pdo->rollBack();
                 $error = 'Kode QR kemasan tidak ditemukan di database.';
+            } elseif (!pgBool($qrRow['is_active'] ?? true)) {
+                $pdo->rollBack();
+                $error = 'Material "' . $qrRow['nama_material'] . '" saat ini sedang dinonaktifkan (Availability OFF) sehingga tidak dapat diproses keluar.';
             } elseif ($qty_keluar > (int)$qrRow['qty_sisa']) {
                 $pdo->rollBack();
                 $error = 'Jumlah diambil melebihi sisa kemasan QR (' . (int)$qrRow['qty_sisa'] . ' ' . $qrRow['satuan'] . ').';
@@ -192,10 +200,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Gagal mencatat transaksi QR: ' . $e->getMessage();
         }
     }
+
+    // Perbarui preview nomor urut bila terjadi error validasi
+    $suggestedIdKeluar = generateNextIdKeluar($pdo);
 }
 
 include __DIR__ . '/../layout/header.php';
 ?>
+
+<style>
+    .locked-field-input {
+        background: #F1F5F9 !important;
+        color: #475569 !important;
+        border-color: #CBD5E1 !important;
+        cursor: not-allowed !important;
+        font-weight: 700;
+        user-select: none;
+    }
+    .locked-field-input:focus {
+        box-shadow: none !important;
+        border-color: #CBD5E1 !important;
+    }
+    .locked-field-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+        background: #E2E8F0;
+        padding: 2px 8px;
+        border-radius: 999px;
+    }
+</style>
 
 <header class="saas-topbar">
     <div>
@@ -235,11 +272,17 @@ include __DIR__ . '/../layout/header.php';
 
                     <form method="POST" class="row g-4">
                         <div class="col-md-4">
-                            <label class="form-label fw-semibold" style="font-size: 14px; color: var(--ta-navy);">
-                                ID Transaksi Keluar <span style="color: var(--ta-orange);">*</span>
+                            <label class="form-label fw-semibold d-flex align-items-center justify-content-between gap-2" style="font-size: 14px; color: var(--ta-navy);">
+                                <span>ID Transaksi Keluar <span style="color: var(--ta-orange);">*</span></span>
+                                <span class="locked-field-badge"><i class="bi bi-lock-fill"></i> Otomatis</span>
                             </label>
-                            <input type="text" name="id_keluar" class="form-control" style="font-size: 14.5px;" maxlength="15" value="<?= htmlspecialchars($form['id_keluar']) ?>" required>
-                            <div class="col-micro-lbl mt-1 mb-0">Format: OUT-YYYY-NNN (maks. 15 karakter)</div>
+                            <input type="text"
+                                   class="form-control locked-field-input"
+                                   style="font-size: 14.5px;"
+                                   value="<?= htmlspecialchars($suggestedIdKeluar) ?>"
+                                   readonly
+                                   tabindex="-1">
+                            <div class="col-micro-lbl mt-1 mb-0">Di-generate otomatis berurutan langsung dari database saat disimpan</div>
                         </div>
                         <div class="col-md-8">
                             <label class="form-label fw-semibold" style="font-size: 14px; color: var(--ta-navy);">
@@ -256,17 +299,17 @@ include __DIR__ . '/../layout/header.php';
                         </div>
 
                         <div class="col-md-6">
-                            <label class="form-label fw-semibold" style="font-size: 14px; color: var(--ta-navy);">
-                                Staf Pemohon <span style="color: var(--ta-orange);">*</span>
+                            <label class="form-label fw-semibold d-flex align-items-center justify-content-between gap-2" style="font-size: 14px; color: var(--ta-navy);">
+                                <span>Staf Pemohon <span style="color: var(--ta-orange);">*</span></span>
+                                <span class="locked-field-badge"><i class="bi bi-person-lock"></i> Sesuai Sesi Login</span>
                             </label>
-                            <select name="id_staf_pemohon" class="form-select" style="font-size: 14.5px;" required>
-                                <option value="">-- Pilih Staf --</option>
-                                <?php foreach ($stafList as $s): ?>
-                                    <option value="<?= htmlspecialchars($s['id_staf']) ?>" <?= $form['id_staf_pemohon'] === $s['id_staf'] ? 'selected' : '' ?>>
-                                        <?= htmlspecialchars($s['nama'] . ' (' . $s['nama_jabatan'] . ')') ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </select>
+                            <input type="text"
+                                   class="form-control locked-field-input"
+                                   style="font-size: 14.5px;"
+                                   value="<?= htmlspecialchars($sessionStaffDisplay) ?>"
+                                   readonly
+                                   tabindex="-1">
+                            <div class="col-micro-lbl mt-1 mb-0">Terkunci otomatis sesuai akun yang sedang login (<?= htmlspecialchars($sessionStaffId) ?>)</div>
                         </div>
                         <div class="col-md-6">
                             <label class="form-label fw-semibold" style="font-size: 14px; color: var(--ta-navy);">
@@ -280,7 +323,7 @@ include __DIR__ . '/../layout/header.php';
                                 Pilih Kemasan / Kode QR Gudang <span style="color: var(--ta-orange);">*</span>
                             </label>
                             <select name="kode_qr" class="form-select" style="font-size: 14.5px;" required>
-                                <option value="">-- Scan / Pilih Kode QR --</option>
+                                <option value="">-- Scan / Pilih Kode QR Material Aktif --</option>
                                 <?php foreach ($qrList as $q): ?>
                                     <option value="<?= htmlspecialchars($q['kode_qr']) ?>" <?= $form['kode_qr'] === $q['kode_qr'] ? 'selected' : '' ?>>
                                         [<?= htmlspecialchars($q['kode_qr']) ?>] <?= htmlspecialchars($q['nama_material']) ?> — Sisa: <?= (int)$q['qty_sisa'] . ' ' . htmlspecialchars($q['satuan']) ?> (<?= htmlspecialchars($q['section_gudang']) ?>)
@@ -314,4 +357,3 @@ include __DIR__ . '/../layout/header.php';
 </main>
 
 <?php include __DIR__ . '/../layout/footer.php'; ?>
-

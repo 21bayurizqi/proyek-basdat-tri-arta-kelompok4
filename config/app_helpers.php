@@ -197,11 +197,11 @@ function pickDistinctCategoryColor(PDO $pdo): string
  */
 function getSchemaLockFilePath(): string
 {
-    return rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'ta_schema_v5.lock';
+    return rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'ta_schema_v6.lock';
 }
 
 /**
- * Jalankan seluruh migrasi skema aman tepat 1 kali hingga file penanda ta_schema_v5.lock terbentuk.
+ * Jalankan seluruh migrasi skema aman tepat 1 kali hingga file penanda ta_schema_v6.lock terbentuk.
  */
 function ensureSchemaMigrationsOnce(PDO $pdo): void
 {
@@ -222,6 +222,7 @@ function ensureSchemaMigrationsOnce(PDO $pdo): void
     try {
         _runKategoriMaterialMigration($pdo);
         _runMaterialFotoDataMigration($pdo);
+        _runMaterialIsActiveMigration($pdo);
         _runLeadsExtraColumnsMigration($pdo);
         _runProyekLeadColumnMigration($pdo);
         _runLegacyWinContractsMigration($pdo);
@@ -230,6 +231,20 @@ function ensureSchemaMigrationsOnce(PDO $pdo): void
     } finally {
         $running = false;
     }
+}
+
+/**
+ * Migrasi aman kolom `material.is_active BOOLEAN NOT NULL DEFAULT TRUE` untuk toggle Availability.
+ */
+function _runMaterialIsActiveMigration(PDO $pdo): void
+{
+    static $ran = false;
+    if ($ran) {
+        return;
+    }
+    $pdo->exec("ALTER TABLE material ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE");
+    $pdo->exec("UPDATE material SET is_active = TRUE WHERE is_active IS NULL");
+    $ran = true;
 }
 
 /**

@@ -79,6 +79,7 @@ function syncMissingKemasanQr(PDO $pdo): int
         FROM material m
         LEFT JOIN kemasan_qr k ON m.id_material = k.id_material
         WHERE m.total_stok > 0
+          AND COALESCE(m.is_active, TRUE) = TRUE
           AND k.kode_qr IS NULL
         ORDER BY m.id_material ASC
     ")->fetchAll();

@@ -36,9 +36,50 @@ $newMatForm           = [
     'section_gudang'     => '',
 ];
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'toggle_availability') {
+    if (!$canManageMaterial) {
+        header('Location: /barang/index.php?err=' . urlencode('Akses ditolak. Hanya Approver Admin yang dapat mengubah status Availability material.'));
+        exit;
+    }
+
+    $toggleId = trim((string)($_POST['id_material'] ?? ''));
+    $qsBack   = [];
+    foreach (['q', 'kategori', 'sort', 'page'] as $qk) {
+        if (isset($_POST[$qk]) && trim((string)$_POST[$qk]) !== '') {
+            $qsBack[$qk] = trim((string)$_POST[$qk]);
+        }
+    }
+
+    if ($toggleId !== '') {
+        try {
+            $stmtToggle = $pdo->prepare("
+                UPDATE material
+                SET is_active = NOT COALESCE(is_active, TRUE)
+                WHERE id_material = :id
+                RETURNING id_material, nama_material, is_active
+            ");
+            $stmtToggle->execute([':id' => $toggleId]);
+            $row = $stmtToggle->fetch();
+            if ($row) {
+                $nowActive = pgBool($row['is_active'] ?? true);
+                $qsBack['msg'] = $nowActive
+                    ? "Material {$row['id_material']} ({$row['nama_material']}) diaktifkan kembali (Available)."
+                    : "Material {$row['id_material']} ({$row['nama_material']}) dinonaktifkan dari pilihan Scan & Barang Keluar serta hitungan Need Restock.";
+            } else {
+                $qsBack['err'] = "Material $toggleId tidak ditemukan.";
+            }
+        } catch (Throwable $e) {
+            $qsBack['err'] = 'Gagal mengubah status Availability: ' . $e->getMessage();
+        }
+    }
+
+    header('Location: /barang/index.php?' . http_build_query($qsBack));
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'create_material') {
     if (!$canManageMaterial) {
-        header('Location: /barang/index.php?err=' . urlencode('Akses ditolak. Fitur ini hanya tersedia untuk akun Ismail Sahid atau Taufan Kusuma Negara.'));
+        header('Location: /barang/index.php?err=' . urlencode('Akses ditolak. Fitur ini hanya tersedia untuk akun Approver Admin.'));
         exit;
     }
 
@@ -176,13 +217,14 @@ $sort     = $_GET['sort'] ?? 'id_asc';
 $page     = max(1, (int)($_GET['page'] ?? 1));
 $perPage  = 7;
 
-// Statistik Ringkasan Atas (Persis 5 kolom Product Statistic di gambar)
-$totalMat     = (int)$pdo->query("SELECT COUNT(*) FROM material")->fetchColumn();
-$topMat       = $pdo->query("SELECT nama_material FROM material ORDER BY total_stok DESC LIMIT 1")->fetchColumn() ?: '-';
-$amanCount    = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE total_stok >= batas_minimum")->fetchColumn();
-$persenSehat  = $totalMat > 0 ? round(($amanCount / $totalMat) * 100) : 100;
-$totalUnitAll = (int)$pdo->query("SELECT COALESCE(SUM(total_stok), 0) FROM material")->fetchColumn();
-$restockCount = $totalMat - $amanCount;
+// Statistik Ringkasan Atas (Persis 5 kolom Product Statistic — hanya hitung material aktif pada Active Material, Stock Health & Need Restock)
+$totalMat       = (int)$pdo->query("SELECT COUNT(*) FROM material")->fetchColumn();
+$activeMatCount = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE COALESCE(is_active, TRUE) = TRUE")->fetchColumn();
+$topMat         = $pdo->query("SELECT nama_material FROM material WHERE COALESCE(is_active, TRUE) = TRUE ORDER BY total_stok DESC LIMIT 1")->fetchColumn() ?: '-';
+$amanCount      = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE COALESCE(is_active, TRUE) = TRUE AND total_stok >= batas_minimum")->fetchColumn();
+$persenSehat    = $activeMatCount > 0 ? round(($amanCount / $activeMatCount) * 100) : 100;
+$totalUnitAll   = (int)$pdo->query("SELECT COALESCE(SUM(total_stok), 0) FROM material WHERE COALESCE(is_active, TRUE) = TRUE")->fetchColumn();
+$restockCount   = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE COALESCE(is_active, TRUE) = TRUE AND total_stok < batas_minimum")->fetchColumn();
 
 // Query Material + Lokasi Rak & Kode QR Aktif
 $where = "WHERE 1=1";
@@ -269,17 +311,19 @@ $placeholderLogo = file_exists(__DIR__ . '/../assets/logo-tri-arta.png')
     ? '/assets/logo-tri-arta.png'
     : (file_exists(__DIR__ . '/../assets/logo-tri-arta.jpg') ? '/assets/logo-tri-arta.jpg' : '');
 
-// Fungsi SVG Semi-Circle Arc Gauge (Persis seperti lengkungan hijau/kuning/merah di referensi)
+// Fungsi SVG Semi-Circle Arc Gauge (Tepat 0% saat stok <= 0 tanpa pembulatan minimal 5%)
 function renderArcGauge(int $percent, string $color): string {
-    $percent = max(5, min(100, $percent));
+    $percent = max(0, min(100, $percent));
     $dashArray = 63; // panjang busur setengah lingkaran r=20
     $dashOffset = $dashArray - ($dashArray * $percent / 100);
+    $fgPath = $percent > 0
+        ? "<path d=\"M 8 28 A 20 20 0 0 1 48 28\" fill=\"none\" stroke=\"{$color}\" stroke-width=\"5.5\" stroke-linecap=\"round\" stroke-dasharray=\"{$dashArray}\" stroke-dashoffset=\"{$dashOffset}\"/>"
+        : '';
     return <<<SVG
     <div class="d-flex flex-column align-items-center" style="width: 68px;">
         <svg width="56" height="32" viewBox="0 0 56 32">
             <path d="M 8 28 A 20 20 0 0 1 48 28" fill="none" stroke="#E5E7EB" stroke-width="5.5" stroke-linecap="round"/>
-            <path d="M 8 28 A 20 20 0 0 1 48 28" fill="none" stroke="{$color}" stroke-width="5.5" stroke-linecap="round"
-                  stroke-dasharray="{$dashArray}" stroke-dashoffset="{$dashOffset}"/>
+            {$fgPath}
         </svg>
         <span style="font-size: 0.68rem; font-weight: 700; color: {$color}; margin-top: -6px;">{$percent}%</span>
     </div>
@@ -351,7 +395,7 @@ SVG;
             <div class="row g-3">
                 <div class="col-6 col-md stat-col-item">
                     <div class="stat-lbl">Active Material</div>
-                    <div class="stat-val"><?= $totalMat ?> <small>Material</small></div>
+                    <div class="stat-val"><?= $activeMatCount ?> <small>Material</small></div>
                 </div>
                 <div class="col-6 col-md stat-col-item">
                     <div class="stat-lbl">Highest Stock Item</div>
@@ -388,14 +432,23 @@ SVG;
                         <tr><td class="text-center py-5 text-muted">Material tidak ditemukan.</td></tr>
                     <?php else: ?>
                         <?php foreach ($materials as $m):
-                            // Hitung persentase stok terhadap target kapasitas ideal (2x batas minimum)
-                            $targetIdeal = max(1, $m['batas_minimum'] * 2);
-                            $persenStok  = min(100, (int)round(($m['total_stok'] / $targetIdeal) * 100));
+                            // Hitung persentase stok terhadap target kapasitas ideal (2x batas minimum); tepat 0% bila stok <= 0
+                            $stokInt     = (int)$m['total_stok'];
+                            $minInt      = (int)$m['batas_minimum'];
+                            $targetIdeal = max(1, $minInt * 2);
+                            $persenStok  = $stokInt <= 0 ? 0 : min(100, (int)round(($stokInt / $targetIdeal) * 100));
+                            $isActiveMat = pgBool($m['is_active'] ?? true);
 
-                            if ($m['total_stok'] >= $m['batas_minimum'] * 1.5) {
+                            if (!$isActiveMat) {
+                                $perfLabel = 'Nonaktif';
+                                $perfColor = '#64748B';
+                            } elseif ($stokInt <= 0) {
+                                $perfLabel = 'Out of Stock';
+                                $perfColor = '#DC2626';
+                            } elseif ($stokInt >= $minInt * 1.5) {
                                 $perfLabel = 'Excellent';
                                 $perfColor = '#135E38'; // Forest Green Logo
-                            } elseif ($m['total_stok'] >= $m['batas_minimum']) {
+                            } elseif ($stokInt >= $minInt) {
                                 $perfLabel = 'Good';
                                 $perfColor = '#0D559B'; // Royal Blue Logo
                             } else {
@@ -403,7 +456,7 @@ SVG;
                                 $perfColor = '#F38218'; // Construct Orange Logo
                             }
                         ?>
-                        <tr class="material-row-clickable" data-mat-id="<?= htmlspecialchars($m['id_material']) ?>">
+                        <tr class="material-row-clickable <?= !$isActiveMat ? 'material-row-inactive' : '' ?>" data-mat-id="<?= htmlspecialchars($m['id_material']) ?>">
                             <!-- Kolom 1: Thumbnail + Nama Material + Kode & Merek -->
                             <td style="min-width: 240px;">
                                 <div class="d-flex align-items-center gap-3">
@@ -457,10 +510,27 @@ SVG;
                                 <div class="col-main-val" style="font-size: 0.81rem;"><?= htmlspecialchars($m['kategori']) ?></div>
                             </td>
 
-                            <!-- Kolom 6: Availability Toggle Switch -->
-                            <td style="width: 95px;">
+                            <!-- Kolom 6: Availability Toggle Switch (Status Aktif / Nonaktif Material) -->
+                            <td style="width: 105px;" class="no-row-click">
                                 <div class="col-micro-lbl">Availability</div>
-                                <span class="saas-switch <?= $m['total_stok'] > 0 ? 'on' : '' ?>" title="<?= $m['total_stok'] > 0 ? 'Tersedia di Gudang' : 'Stok Kosong' ?>"></span>
+                                <?php if ($canManageMaterial): ?>
+                                    <form method="POST" class="d-inline m-0 no-row-click">
+                                        <input type="hidden" name="action" value="toggle_availability">
+                                        <input type="hidden" name="id_material" value="<?= htmlspecialchars($m['id_material']) ?>">
+                                        <input type="hidden" name="q" value="<?= htmlspecialchars($keyword) ?>">
+                                        <input type="hidden" name="kategori" value="<?= htmlspecialchars($kategori) ?>">
+                                        <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
+                                        <input type="hidden" name="page" value="<?= (int)$page ?>">
+                                        <button type="submit"
+                                                class="btn-availability-toggle no-row-click"
+                                                title="<?= $isActiveMat ? 'Aktif — Klik untuk menonaktifkan material dari Scan QR & Need Restock' : 'Nonaktif — Klik untuk mengaktifkan kembali' ?>"
+                                                aria-pressed="<?= $isActiveMat ? 'true' : 'false' ?>">
+                                            <span class="saas-switch <?= $isActiveMat ? 'on' : '' ?>"></span>
+                                        </button>
+                                    </form>
+                                <?php else: ?>
+                                    <span class="saas-switch <?= $isActiveMat ? 'on' : '' ?>" style="cursor: default; opacity: 0.78;" title="<?= $isActiveMat ? 'Material Aktif' : 'Material Nonaktif' ?>"></span>
+                                <?php endif; ?>
                             </td>
 
                             <!-- Kolom 7: QR Code -->
@@ -516,13 +586,25 @@ SVG;
             </div>
         <?php else: ?>
             <?php foreach ($materials as $m):
-                $targetIdeal = max(1, $m['batas_minimum'] * 2);
-                $persenStok  = min(100, (int)round(($m['total_stok'] / $targetIdeal) * 100));
-                if ($m['total_stok'] >= $m['batas_minimum'] * 1.5) {
+                $stokInt     = (int)$m['total_stok'];
+                $minInt      = (int)$m['batas_minimum'];
+                $targetIdeal = max(1, $minInt * 2);
+                $persenStok  = $stokInt <= 0 ? 0 : min(100, (int)round(($stokInt / $targetIdeal) * 100));
+                $isActiveMat = pgBool($m['is_active'] ?? true);
+
+                if (!$isActiveMat) {
+                    $perfLabel = 'Nonaktif';
+                    $perfColor = '#64748B';
+                    $perfBg    = '#F1F5F9';
+                } elseif ($stokInt <= 0) {
+                    $perfLabel = 'Out of Stock';
+                    $perfColor = '#DC2626';
+                    $perfBg    = '#FEF2F2';
+                } elseif ($stokInt >= $minInt * 1.5) {
                     $perfLabel = 'Excellent';
                     $perfColor = '#135E38';
                     $perfBg    = '#ECFDF5';
-                } elseif ($m['total_stok'] >= $m['batas_minimum']) {
+                } elseif ($stokInt >= $minInt) {
                     $perfLabel = 'Good';
                     $perfColor = '#0D559B';
                     $perfBg    = '#EFF6FF';
@@ -533,7 +615,7 @@ SVG;
                 }
                 $matImgSrc = resolveMaterialImageSrc($m['gambar'] ?? null, $m['foto_data'] ?? null, __DIR__ . '/..');
             ?>
-            <div class="mcard is-clickable material-row-clickable" data-mat-id="<?= htmlspecialchars($m['id_material']) ?>">
+            <div class="mcard is-clickable material-row-clickable <?= !$isActiveMat ? 'material-row-inactive' : '' ?>" data-mat-id="<?= htmlspecialchars($m['id_material']) ?>">
                 <div class="mcard-head">
                     <div class="d-flex align-items-center gap-3 min-w-0 flex-grow-1">
                         <?php if ($matImgSrc !== ''): ?>
@@ -551,6 +633,22 @@ SVG;
                             </div>
                         </div>
                     </div>
+                    <?php if ($canManageMaterial): ?>
+                        <form method="POST" class="m-0 flex-shrink-0 no-row-click">
+                            <input type="hidden" name="action" value="toggle_availability">
+                            <input type="hidden" name="id_material" value="<?= htmlspecialchars($m['id_material']) ?>">
+                            <input type="hidden" name="q" value="<?= htmlspecialchars($keyword) ?>">
+                            <input type="hidden" name="kategori" value="<?= htmlspecialchars($kategori) ?>">
+                            <input type="hidden" name="sort" value="<?= htmlspecialchars($sort) ?>">
+                            <input type="hidden" name="page" value="<?= (int)$page ?>">
+                            <button type="submit"
+                                    class="btn-availability-toggle no-row-click"
+                                    title="<?= $isActiveMat ? 'Aktif — Tap untuk nonaktifkan' : 'Nonaktif — Tap untuk aktifkan' ?>"
+                                    aria-pressed="<?= $isActiveMat ? 'true' : 'false' ?>">
+                                <span class="saas-switch <?= $isActiveMat ? 'on' : '' ?>"></span>
+                            </button>
+                        </form>
+                    <?php endif; ?>
                 </div>
 
                 <div class="mcard-badges">
@@ -560,8 +658,8 @@ SVG;
                     <span class="mcard-badge" style="background: #F1F5F9; color: var(--ta-navy); border: 1px solid rgba(13, 85, 155, 0.14);">
                         <i class="bi bi-tag"></i> <?= htmlspecialchars($m['kategori']) ?>
                     </span>
-                    <span class="mcard-badge" style="<?= $m['total_stok'] > 0 ? 'background: #ECFDF5; color: #135E38;' : 'background: #FEF2F2; color: #DC2626;' ?>">
-                        <?= $m['total_stok'] > 0 ? 'Tersedia' : 'Stok Kosong' ?>
+                    <span class="mcard-badge" style="<?= $isActiveMat ? 'background: #ECFDF5; color: #135E38;' : 'background: #F1F5F9; color: #64748B;' ?>">
+                        <?= $isActiveMat ? 'Aktif' : 'Nonaktif' ?>
                     </span>
                 </div>
 
@@ -635,7 +733,23 @@ SVG;
 <style>
     .material-row-clickable {
         cursor: pointer;
-        transition: background-color 0.14s ease;
+        transition: background-color 0.14s ease, opacity 0.15s ease;
+    }
+    .material-row-inactive {
+        opacity: 0.65;
+    }
+    .btn-availability-toggle {
+        border: none;
+        background: transparent;
+        padding: 4px 2px;
+        margin: 0;
+        display: inline-flex;
+        align-items: center;
+        cursor: pointer;
+        line-height: 1;
+    }
+    .btn-availability-toggle:hover .saas-switch {
+        box-shadow: 0 0 0 3px rgba(13, 85, 155, 0.18);
     }
     .material-row-clickable:hover td {
         background: rgba(226, 238, 252, 0.52);

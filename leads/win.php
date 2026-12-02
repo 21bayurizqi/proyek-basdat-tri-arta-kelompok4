@@ -80,6 +80,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     }
+
+    // 3. Hapus Proyek Win (cek transaksi barang_keluar terlebih dahulu sebelum menghapus proyek & leads)
+    if (isset($_POST['aksi_delete_win'], $_POST['id_lead'])) {
+        $idLead = (int)$_POST['id_lead'];
+        if ($idLead <= 0) {
+            header('Location: /leads/win.php?err=' . urlencode('ID proyek Win tidak valid.'));
+            exit;
+        }
+        try {
+            $pdo->beginTransaction();
+
+            $stmtLead = $pdo->prepare("
+                SELECT id_lead, nama_klien, nama_proyek_prospek
+                FROM leads
+                WHERE id_lead = :id AND tahapan_pipeline = 'Win'
+                FOR UPDATE
+            ");
+            $stmtLead->execute([':id' => $idLead]);
+            $leadRow = $stmtLead->fetch();
+
+            if (!$leadRow) {
+                $pdo->rollBack();
+                header('Location: /leads/win.php?err=' . urlencode("Data Proyek Win #$idLead tidak ditemukan."));
+                exit;
+            }
+
+            $titleMatch = trim((string)($leadRow['nama_proyek_prospek'] ?? '')) !== ''
+                ? trim((string)$leadRow['nama_proyek_prospek'])
+                : trim((string)$leadRow['nama_klien']);
+
+            $stmtProy = $pdo->prepare("
+                SELECT id_proyek, no_kontrak, nama_proyek
+                FROM proyek
+                WHERE id_lead_sumber = :id
+                   OR (id_lead_sumber IS NULL AND (LOWER(TRIM(nama_proyek)) = LOWER(TRIM(:title)) OR LOWER(TRIM(nama_proyek)) = LOWER(TRIM(:klien))))
+                FOR UPDATE
+            ");
+            $stmtProy->execute([
+                ':id'    => $idLead,
+                ':title' => $titleMatch,
+                ':klien' => trim((string)$leadRow['nama_klien']),
+            ]);
+            $linkedProyeks = $stmtProy->fetchAll();
+
+            $stmtChkOut = $pdo->prepare("SELECT COUNT(*) FROM barang_keluar WHERE id_proyek = :idp");
+            foreach ($linkedProyeks as $pr) {
+                $stmtChkOut->execute([':idp' => $pr['id_proyek']]);
+                $cntOut = (int)$stmtChkOut->fetchColumn();
+                if ($cntOut > 0) {
+                    $pdo->rollBack();
+                    $warn = "Tidak dapat menghapus Proyek Win \"{$pr['nama_proyek']}\" ({$pr['no_kontrak']}) karena sudah memiliki {$cntOut} transaksi Barang Keluar di gudang.";
+                    header('Location: /leads/win.php?err=' . urlencode($warn));
+                    exit;
+                }
+            }
+
+            $stmtDelProy = $pdo->prepare("DELETE FROM proyek WHERE id_proyek = :idp");
+            foreach ($linkedProyeks as $pr) {
+                $stmtDelProy->execute([':idp' => $pr['id_proyek']]);
+            }
+
+            $stmtDelLead = $pdo->prepare("DELETE FROM leads WHERE id_lead = :id AND tahapan_pipeline = 'Win'");
+            $stmtDelLead->execute([':id' => $idLead]);
+
+            $pdo->commit();
+            header('Location: /leads/win.php?msg=' . urlencode("Proyek Win \"{$titleMatch}\" (#{$idLead}) berhasil dihapus."));
+            exit;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            header('Location: /leads/win.php?err=' . urlencode('Gagal menghapus Proyek Win: ' . $e->getMessage()));
+            exit;
+        }
+    }
 }
 
 $keyword = trim((string)($_GET['q'] ?? ''));
@@ -501,12 +576,13 @@ include __DIR__ . '/../layout/header.php';
                         <th class="py-2 px-3">Nilai Kontrak</th>
                         <th class="py-2 px-3">Keuntungan Bersih</th>
                         <th class="py-2 px-3">Margin %</th>
+                        <th class="py-2 px-3 text-end">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php if (count($filteredWinRows) === 0): ?>
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">
+                            <td colspan="9" class="text-center py-5 text-muted">
                                 <?= $keyword !== '' ? 'Tidak ada Proyek Win yang cocok dengan pencarian.' : 'Belum ada proyek berstatus Win.' ?>
                             </td>
                         </tr>
@@ -588,6 +664,17 @@ include __DIR__ . '/../layout/header.php';
                                 <?php else: ?>
                                     <span class="col-micro-lbl mb-0">-</span>
                                 <?php endif; ?>
+                            </td>
+                            <td class="text-end no-row-click" style="width: 68px;">
+                                <form method="POST"
+                                      class="d-inline m-0 no-row-click"
+                                      onsubmit="return confirm('Hapus permanen Proyek Win <?= htmlspecialchars($proyekTitle, ENT_QUOTES) ?>? Data pada tabel proyek dan leads terkait akan dihapus jika belum memiliki transaksi barang keluar.');">
+                                    <input type="hidden" name="aksi_delete_win" value="1">
+                                    <input type="hidden" name="id_lead" value="<?= (int)$r['id_lead'] ?>">
+                                    <button type="submit" class="row-act-icon del no-row-click border-0" title="Hapus Proyek Win">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -692,9 +779,20 @@ include __DIR__ . '/../layout/header.php';
                     <?php else: ?>
                         <span class="text-muted" style="font-size: 12px;">Tap kartu untuk detail</span>
                     <?php endif; ?>
-                    <span class="fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12.5px; color: var(--ta-blue);">
-                        Lihat Detail <i class="bi bi-chevron-right"></i>
-                    </span>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <span class="fw-semibold d-inline-flex align-items-center gap-1" style="font-size: 12.5px; color: var(--ta-blue);">
+                            Lihat Detail <i class="bi bi-chevron-right"></i>
+                        </span>
+                        <form method="POST"
+                              class="d-inline m-0 no-row-click"
+                              onsubmit="return confirm('Hapus permanen Proyek Win <?= htmlspecialchars($proyekTitle, ENT_QUOTES) ?>?');">
+                            <input type="hidden" name="aksi_delete_win" value="1">
+                            <input type="hidden" name="id_lead" value="<?= (int)$r['id_lead'] ?>">
+                            <button type="submit" class="row-act-icon del no-row-click border-0" style="width: 36px; height: 36px;" title="Hapus Proyek Win">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
             <?php endforeach; ?>
@@ -862,7 +960,7 @@ window.addEventListener('DOMContentLoaded', function () {
 
     document.querySelectorAll('.win-row-clickable').forEach(function (row) {
         row.addEventListener('click', function (e) {
-            if (e.target.closest('a, button, .no-row-click')) return;
+            if (e.target.closest('a, button, form, .no-row-click')) return;
             const item = winLookup[row.getAttribute('data-win-lead-id')];
             if (!item) return;
             currentWin = item;

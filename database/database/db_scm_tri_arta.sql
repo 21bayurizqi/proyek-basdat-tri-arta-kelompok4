@@ -52,7 +52,8 @@ CREATE TABLE material (
     batas_minimum INT NOT NULL DEFAULT 10 CHECK (batas_minimum >= 0),
     satuan VARCHAR(20) NOT NULL,
     gambar VARCHAR(255),
-    foto_data TEXT DEFAULT NULL
+    foto_data TEXT DEFAULT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 CREATE TABLE kemasan_qr (
@@ -416,6 +417,8 @@ CREATE INDEX IF NOT EXISTS idx_leads_pipeline_tgl ON leads(tahapan_pipeline, tan
 -- ============================================================================
 ALTER TABLE material ADD COLUMN IF NOT EXISTS gambar VARCHAR(255);
 ALTER TABLE material ADD COLUMN IF NOT EXISTS foto_data TEXT;
+ALTER TABLE material ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+UPDATE material SET is_active = TRUE WHERE is_active IS NULL;
 
 -- ============================================================================
 -- 7. MIGRASI AMAN TABEL KATEGORI MATERIAL & PENYERAGAMAN NAMA 8 MATERIAL AWAL

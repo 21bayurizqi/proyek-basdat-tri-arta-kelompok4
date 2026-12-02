@@ -3,32 +3,35 @@ require_once __DIR__ . '/config/auth.php';
 requireAuth();
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/config/app_helpers.php';
+ensureSchemaMigrationsOnce($pdo);
 ensureLeadsExtraColumns($pdo);
 include __DIR__ . '/layout/header.php';
 
-// 1. Data SCM / Warehouse (Live PostgreSQL)
-$totalMaterial = (int)$pdo->query("SELECT COUNT(*) FROM material")->fetchColumn();
-$totalUnitAll  = (int)$pdo->query("SELECT COALESCE(SUM(total_stok), 0) FROM material")->fetchColumn();
+// 1. Data SCM / Warehouse (Live PostgreSQL — hanya hitung material aktif / is_active = TRUE)
+$totalMaterial = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE COALESCE(is_active, TRUE) = TRUE")->fetchColumn();
+$totalUnitAll  = (int)$pdo->query("SELECT COALESCE(SUM(total_stok), 0) FROM material WHERE COALESCE(is_active, TRUE) = TRUE")->fetchColumn();
 $pendingKeluar = (int)$pdo->query("SELECT COUNT(*) FROM barang_keluar WHERE status_approval = 'Pending Approval'")->fetchColumn();
 
 $restockTop5 = $pdo->query("
     SELECT id_material, nama_material, kategori, merek, total_stok, batas_minimum, satuan, gambar, foto_data,
            (batas_minimum - total_stok) AS jumlah_harus_restock
     FROM material
-    WHERE total_stok < batas_minimum
+    WHERE COALESCE(is_active, TRUE) = TRUE
+      AND total_stok < batas_minimum
     ORDER BY jumlah_harus_restock DESC, id_material ASC
     LIMIT 5
 ")->fetchAll();
 
-$lowStockCount   = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE total_stok < batas_minimum")->fetchColumn();
+$lowStockCount   = (int)$pdo->query("SELECT COUNT(*) FROM material WHERE COALESCE(is_active, TRUE) = TRUE AND total_stok < batas_minimum")->fetchColumn();
 $safeStockCount  = max(0, $totalMaterial - $lowStockCount);
 $hasMaterialData = ($totalMaterial > 0);
 $stockHealthPct  = $totalMaterial > 0 ? (int)round(($safeStockCount / $totalMaterial) * 100) : 0;
 
-// 2. Distribusi Kategori Material (Live PostgreSQL)
+// 2. Distribusi Kategori Material Aktif (Live PostgreSQL)
 $katRows = $pdo->query("
     SELECT kategori, COUNT(*) AS jml, COALESCE(SUM(total_stok), 0) AS total_unit
     FROM material
+    WHERE COALESCE(is_active, TRUE) = TRUE
     GROUP BY kategori
     ORDER BY jml DESC, kategori ASC
 ")->fetchAll();
